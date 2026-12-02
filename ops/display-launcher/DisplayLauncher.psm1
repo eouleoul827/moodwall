@@ -410,10 +410,18 @@ function Read-MoodwallTailscaleState {
     param([Parameter(Mandatory = $true)][string]$Tailscale)
     # Windows PowerShell 5.1 turns native stderr into a terminating error under Stop.
     $ErrorActionPreference = 'Continue'
-    $status = (& $Tailscale status --json 2>$null) -join "`n"
-    if ($LASTEXITCODE -ne 0) { $status = '' }
-    $serve = (& $Tailscale serve status --json 2>$null) -join "`n"
-    if ($LASTEXITCODE -ne 0) { $serve = '' }
+    # tailscale prints UTF-8, but Korean Windows decodes native output as CP949,
+    # which breaks the JSON when the Tailscale account name is Korean.
+    $previousEncoding = $null
+    try { $previousEncoding = [Console]::OutputEncoding; [Console]::OutputEncoding = New-Object System.Text.UTF8Encoding $false } catch { }
+    try {
+        $status = (& $Tailscale status --json 2>$null) -join "`n"
+        if ($LASTEXITCODE -ne 0) { $status = '' }
+        $serve = (& $Tailscale serve status --json 2>$null) -join "`n"
+        if ($LASTEXITCODE -ne 0) { $serve = '' }
+    } finally {
+        if ($previousEncoding) { try { [Console]::OutputEncoding = $previousEncoding } catch { } }
+    }
     return Get-MoodwallTailscaleState -StatusJson $status -ServeJson $serve
 }
 
