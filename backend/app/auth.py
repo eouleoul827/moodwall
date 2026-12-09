@@ -333,7 +333,7 @@ class AuthService:
                     and expiry is not None
                     and now < expiry
                 ),
-                "usage": await usage_for(conn, actor.id, now),
+                "usage": await usage_for(conn, actor.id, now, self.settings.hourly_submission_limit),
             }
         if actor.role == "operator":
             return {

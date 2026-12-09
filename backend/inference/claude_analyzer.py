@@ -7,8 +7,9 @@ One Messages API call per submission decides both public safety and emotion.
 The reviewed Gemini policy prompt (resources/moderation-prompt.txt) is reused
 as-is; claude_bundle/emotion-addendum.txt adds emotion labels and the bypass
 profanity rule. No retries, no tools, no conversation history. The model only
-ever sees redacted text, never student IDs, IPs or tickets. Any malformed or
-unexpected answer fails closed (the post is not published).
+ever sees redacted text, never student IDs, IPs or tickets. A malformed answer
+fails closed (the post is not published). UNCERTAIN and a missing mood are
+published as NEUTRAL; only BLOCK keeps a post off the wall.
 """
 
 from __future__ import annotations
@@ -168,6 +169,11 @@ class ClaudeAnalyzer:
         verdict, reasons = raw.decision, list(dict.fromkeys(raw.reason_codes))
         if any(reason not in REASONS for reason in reasons):
             raise ProviderModerationError("INVALID_MODEL_OUTPUT")
+        if verdict == "UNCERTAIN" and not restricted_identifier:
+            # Team decision (2026-12-09): only clear violations stay off the
+            # wall. Text the model cannot place (no mood, unclear, unfamiliar)
+            # is shown as NEUTRAL ("기타") instead of asking for a rewrite.
+            verdict, reasons = "ALLOW", []
         if restricted_identifier:
             # A phone number, email or password was masked before the call.
             verdict = "BLOCK"
@@ -180,12 +186,13 @@ class ClaudeAnalyzer:
             reasons = [r for r in reasons if r in UNCERTAIN_REASONS][:1] or ["INSUFFICIENT_CONTEXT"]
         emotion = None
         if verdict == "ALLOW":
-            if raw.emotion not in EMOTIONS:
-                raise ProviderModerationError("INVALID_MODEL_OUTPUT")
-            score = raw.emotion_score
+            label, score = raw.emotion, raw.emotion_score
+            if label not in EMOTIONS:
+                # A missing or unknown mood is not a safety problem: show it as 기타.
+                label, score = "NEUTRAL", None
             if score is not None and not 0 <= score <= 1:
                 score = None
-            emotion = EmotionResult(label=raw.emotion, score=score, source="MODEL")
+            emotion = EmotionResult(label=label, score=score, source="MODEL")
         try:
             return AnalysisResult(
                 model_bundle_version=self.model_bundle_version,

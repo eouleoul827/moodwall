@@ -21,11 +21,12 @@
 .mw-display-frame .mw-join-panel>p { font-size:calc(var(--mw-u) * 1.1); color:var(--mw-sub); line-height:1.5; margin:calc(var(--mw-u) * .75) 0 0; letter-spacing:-.03em; }
 .mw-display-frame .mw-join-panel strong { color:var(--mw-sub); font-weight:500; }
 .mw-display-frame .mw-wall-center { display:flex; position:relative; flex-direction:column; padding:calc(var(--mw-u) * .6667) calc(var(--mw-u) * 1); }
-.mw-display-frame .mw-wall-heading { display:flex; flex-direction:row; justify-content:space-between; gap:calc(var(--mw-u) * .5); }
-.mw-display-frame .mw-wall-heading p { color:var(--mw-ink); font-size:calc(var(--mw-u) * 1.1667); font-weight:700; margin:0 0 calc(var(--mw-u) * .5); }
-.mw-display-frame .mw-wall-heading h2 { color:var(--mw-ink); font-size:calc(var(--mw-u) * 3.5); font-family:'Jua',sans-serif; font-weight:400; letter-spacing:-.05em; line-height:1.15; margin:0; }
+/* Date over a one-line count sentence on the left, a large clock on the right. */
+.mw-display-frame .mw-wall-heading { display:flex; flex-direction:row; justify-content:space-between; align-items:center; gap:calc(var(--mw-u) * 1); }
+.mw-display-frame .mw-wall-heading p { color:var(--mw-ink); font-size:calc(var(--mw-u) * 2.1667); font-weight:700; letter-spacing:-.03em; margin:0; }
+.mw-display-frame .mw-wall-heading h2 { color:var(--mw-ink); font-size:calc(var(--mw-u) * 3.1667); font-family:'Jua',sans-serif; font-weight:400; letter-spacing:-.05em; line-height:1.15; margin:0; white-space:nowrap; }
 .mw-display-frame .mw-wall-heading h2 em { color:inherit; }
-.mw-display-frame .mw-wall-heading time { position:static; color:var(--mw-ink); font-size:calc(var(--mw-u) * 2.6667); font-weight:900; padding:0; line-height:1.1; letter-spacing:-.04em; }
+.mw-display-frame .mw-wall-heading time { position:static; color:var(--mw-ink); font-size:calc(var(--mw-u) * 3.6667); font-weight:900; padding:0; line-height:1; letter-spacing:-.04em; font-variant-numeric:tabular-nums; }
 .mw-count-scope { display:block; margin-top:calc(var(--mw-u) * .5); font-size:calc(var(--mw-u) * 1); color:var(--mw-ink); opacity:.8; }
 .mw-display-frame .mw-wall-caption { padding:calc(var(--mw-u) * .5) calc(var(--mw-u) * .75); border:0; border-radius:calc(var(--mw-u) * 2); font-size:calc(var(--mw-u) * 1.1); color:var(--mw-ink); background:var(--mw-panel); opacity:.9; }
 .mw-display-frame .mw-empty { align-self:center; margin:0 auto auto; padding-top:calc(var(--mw-u) * 1.5); color:var(--mw-ink); }

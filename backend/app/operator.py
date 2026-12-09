@@ -299,7 +299,7 @@ class OperatorService:
                 await self._authorize(actor, conn)
                 if await one(conn, "SELECT id FROM participants WHERE id=%s", (participant_id,)) is None:
                     raise Problem(404, "NOT_FOUND")
-                return await usage_for(conn, participant_id, await db_time(conn))
+                return await usage_for(conn, participant_id, await db_time(conn), self.settings.hourly_submission_limit)
 
     async def restore(self, actor, participant_id, business_date: date, key: UUID, reason_code: str) -> dict[str, Any]:
         from .submissions import usage_for
@@ -380,7 +380,7 @@ class OperatorService:
                         "auditId": str(audit_id),
                         "replayed": replayed,
                         "businessDate": business_date.isoformat(),
-                        "usage": await usage_for(conn, participant_id, now),
+                        "usage": await usage_for(conn, participant_id, now, self.settings.hourly_submission_limit),
                     }
         except UniqueViolation as exc:
             if exc.diag.constraint_name != "operator_audit_command_unique_idx":
