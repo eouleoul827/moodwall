@@ -5,9 +5,11 @@
 .mw-cloud-wall .mw-display-frame .mw-join-panel>p{font-size:calc(var(--mw-u) * .98)}
 .mw-cloud-wall .mw-display-frame .mw-wordmark{font-size:calc(var(--mw-u) * .9)}
 .mw-cloud-wall .mw-display-frame .mw-wall-center{padding:calc(var(--mw-u) * .5)}
-.mw-cloud-wall .mw-display-frame .mw-wall-heading p{font-size:calc(var(--mw-u) * 1);margin:0 0 calc(var(--mw-u) * .3);color:#e2eaf3}
-.mw-cloud-wall .mw-display-frame .mw-wall-heading h2{font-size:calc(var(--mw-u) * 2.15);line-height:1.12;color:#faf8f1}
-.mw-cloud-wall .mw-display-frame .mw-wall-heading time{font-size:calc(var(--mw-u) * 2.1);color:#faf8f1}
+/* Header must end above MOTION.minY (185px of 768) so rising clouds never cover it. */
+.mw-cloud-wall .mw-display-frame .mw-wall-heading{gap:calc(var(--mw-u) * .3)}
+.mw-cloud-wall .mw-display-frame .mw-wall-heading p{font-size:calc(var(--mw-u) * 1.8);margin:0;color:#e2eaf3}
+.mw-cloud-wall .mw-display-frame .mw-wall-heading h2{font-size:calc(var(--mw-u) * 2.5);line-height:1.12;color:#faf8f1}
+.mw-cloud-wall .mw-display-frame .mw-wall-heading time{font-size:calc(var(--mw-u) * 3);color:#faf8f1}
 .mw-cloud-wall .mw-display-frame .mw-eyebrow{font-size:calc(var(--mw-u) * .9);letter-spacing:.08em}
 .mw-cloud-wall .mw-display-frame .mw-forecast-heading{gap:calc(var(--mw-u) * .4);min-height:calc(var(--mw-u) * 3.5)}
 .mw-cloud-wall .mw-display-frame .mw-weather-icon{width:calc(var(--mw-u) * 2.2)}
