@@ -1,8 +1,9 @@
 /* Approved 2046x768 cloud wall. Keep the real QR and existing three-panel layout. */
 .mw-cloud-wall .mw-display-frame .mw-wall-layout{grid-template-columns:calc(var(--mw-u) * 16) minmax(0,1fr) calc(var(--mw-u) * 16);gap:calc(var(--mw-u) * 1.6667);padding:calc(var(--mw-u) * 2)}
-.mw-cloud-wall .mw-display-frame .mw-join-panel,.mw-cloud-wall .mw-display-frame .mw-forecast{padding:calc(var(--mw-u) * 1.15);border-radius:calc(var(--mw-u) * 1.4)}
+/* Each side panel ends with its content (QR or chart); the sky shows below it. */
+.mw-cloud-wall .mw-display-frame .mw-join-panel,.mw-cloud-wall .mw-display-frame .mw-forecast{align-self:start;padding:calc(var(--mw-u) * 1.15);border-radius:calc(var(--mw-u) * 1.4)}
 .mw-cloud-wall .mw-display-frame .mw-join-panel h1{font-size:calc(var(--mw-u) * 2);line-height:1.23}
-.mw-cloud-wall .mw-display-frame .mw-join-panel>p{font-size:calc(var(--mw-u) * .98)}
+.mw-cloud-wall .mw-display-frame .mw-join-panel>p{font-size:calc(var(--mw-u) * .98);text-align:center}
 .mw-cloud-wall .mw-display-frame .mw-wordmark{font-size:calc(var(--mw-u) * .9)}
 .mw-cloud-wall .mw-display-frame .mw-wall-center{padding:calc(var(--mw-u) * .5)}
 /* Header must end above MOTION.minY (185px of 768) so rising clouds never cover it. */
@@ -15,7 +16,7 @@
 .mw-cloud-wall .mw-display-frame .mw-forecast h2{font-size:calc(var(--mw-u) * 1.5);line-height:1.24}
 .mw-cloud-wall .mw-display-frame .mw-mood-row{grid-template-columns:calc(var(--mw-u) * 2.7) minmax(0,1fr) calc(var(--mw-u) * 2);gap:calc(var(--mw-u) * .4);font-size:calc(var(--mw-u) * 1)}
 .mw-cloud-wall .mw-display-frame .mw-mood-row small{font-size:calc(var(--mw-u) * .9)}
-.mw-cloud-wall .mw-display-frame .mw-mood-bars{gap:calc(var(--mw-u) * .64)}
+.mw-cloud-wall .mw-display-frame .mw-mood-bars{gap:calc(var(--mw-u) * 1.3)}
 .mw-cloud-wall .mw-display-frame .mw-mood-track{height:calc(var(--mw-u) * .8)}
 .mw-cloud-wall .mw-display-frame .mw-sky{background:linear-gradient(165deg,#415d7c 0%,#607d99 70%,#7890a7 100%)}
 .mw-cloud-wall .mw-display-frame .mw-sky-night{background:radial-gradient(ellipse at 70% 80%,#554e6b35,transparent 56%),linear-gradient(165deg,#142847 0%,#203959 100%)}
@@ -49,3 +50,14 @@
 @keyframes rwCloudExpire{from{opacity:.9;transform:scale(1);filter:blur(0)}to{opacity:0;transform:scale(1.045);filter:blur(calc(var(--mw-u) * .2))}}
 @keyframes rwCloudDepart{from{opacity:.9;transform:translate(0,0)}to{opacity:0;transform:translate(calc(var(--mw-u) * 4.4),calc(var(--mw-u) * -.4)) scale(.97)}}
 @media(prefers-reduced-motion:reduce){:root:not(.mw-signage) .mw-cloud-wall .rw-cloud-departure{display:none}}
+
+/* A post that arrives while the wall is up rises into place once with a soft glow,
+   and the cloud count above bumps with it. Transform and opacity only, for the LED player. */
+.mw-cloud-wall .rw-cloud-pop{position:relative;width:calc(var(--mw-u) * var(--rw-cloud-width));height:calc(var(--mw-u) * var(--rw-cloud-height))}
+.mw-cloud-wall .is-arriving>.rw-cloud-pop{animation:rwCloudArrive 1.8s cubic-bezier(.22,.8,.32,1) both}
+.mw-cloud-wall .is-arriving>.rw-cloud-pop::before{content:'';position:absolute;left:-20%;right:-20%;top:-35%;bottom:-35%;border-radius:50%;background:radial-gradient(closest-side,#fff6d8e6,#fff6d800);animation:rwCloudGlow 2.6s ease-out both;pointer-events:none}
+@keyframes rwCloudArrive{0%{opacity:0;transform:translateY(calc(var(--mw-u) * 2.4)) scale(.5)}55%{opacity:1;transform:translateY(calc(var(--mw-u) * -.3)) scale(1.07)}80%{transform:translateY(0) scale(.98)}100%{opacity:1;transform:none}}
+@keyframes rwCloudGlow{0%{opacity:0;transform:scale(.55)}35%{opacity:1}100%{opacity:0;transform:scale(1.3)}}
+.mw-cloud-wall .mw-wall-heading h2 em{display:inline-block;transform-origin:50% 90%;animation:mwCountBump 1.1s cubic-bezier(.2,.9,.3,1.25) both}
+@keyframes mwCountBump{0%{opacity:0;transform:translateY(55%) scale(.6);color:#ffe3a3}45%{opacity:1;transform:translateY(-6%) scale(1.14);color:#ffe3a3}100%{transform:none}}
+@media(prefers-reduced-motion:reduce){:root:not(.mw-signage) .mw-cloud-wall .is-arriving>.rw-cloud-pop,:root:not(.mw-signage) .mw-cloud-wall .mw-wall-heading h2 em{animation:none}:root:not(.mw-signage) .mw-cloud-wall .is-arriving>.rw-cloud-pop::before{display:none}}

@@ -31,6 +31,8 @@ export default function RoundedCloudField({ view, period = 'night', paused = fal
   const motion = useRef(new Map());
   const tracks = useRef(new Map());
   const departing = useRef([]);
+  // Clouds that appear after the first paint play one arrival; a page load does not.
+  const seeded = useRef(false), arrivals = useRef(new Set());
   const [departureVersion, setDepartureVersion] = useState(0);
   const pool = view?.visible ? (view.bubbles || []).slice(-30) : [];
   const signature = JSON.stringify([Boolean(view?.visible), pool.map(item => [item.id, item.content, item.sceneId, item.contentDeleteAt, item.completedSequence])]);
@@ -47,6 +49,8 @@ export default function RoundedCloudField({ view, period = 'night', paused = fal
       }
       departing.current=departing.current.slice(-30);
     }
+    arrivals.current=new Set(seeded.current ? pool.filter(item=>!motion.current.has(item.id)).map(item=>item.id) : []);
+    if (view?.visible) seeded.current=true;
     const layout = layoutClouds(pool, motion.current);
     motion.current = reconcileCloudMotion(layout, motion.current);
     return layout;
@@ -89,11 +93,14 @@ export default function RoundedCloudField({ view, period = 'night', paused = fal
   if (!view?.visible) return null;
   return <section className={`rw-cloud-field rw-cloud-field-${period}${paused ? ' is-paused' : ''}`} aria-label="이 화면에 남은 메시지"
     data-pool-count={clouds.length} data-message-count={clouds.length}>
-    {clouds.map(cloud=><div key={`${cloud.id}:${cloud.content}`} className="rw-cloud-track" data-cloud-track={cloud.id} data-cloud-speed={cloud.speed}
+    {clouds.map(cloud=><div key={`${cloud.id}:${cloud.content}`} className={`rw-cloud-track${arrivals.current.has(cloud.id) ? ' is-arriving' : ''}`}
+      data-cloud-track={cloud.id} data-cloud-speed={cloud.speed}
       ref={node=>{ if(node) tracks.current.set(cloud.id,node); else tracks.current.delete(cloud.id); }}
       style={{ '--rw-x':cloud.x / 20.46, '--rw-y':cloud.y / 20.46,
         zIndex:motion.current.get(cloud.id)?.layer ?? Math.round(cloud.y) }}>
-      <Cloud cloud={cloud}/>
+      <div className="rw-cloud-pop" style={{ '--rw-cloud-width': cloud.width / 20.46, '--rw-cloud-height': cloud.height / 20.46 }}>
+        <Cloud cloud={cloud}/>
+      </div>
     </div>)}
     {departing.current.map(cloud=><div key={`depart-${cloud.id}`} className={`rw-cloud-departure is-${cloud.reason}`}
       data-departure={cloud.reason} aria-hidden="true"

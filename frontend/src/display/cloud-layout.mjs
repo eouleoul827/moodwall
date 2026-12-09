@@ -5,6 +5,9 @@ export const WALL_HEIGHT = 768;
 export const CLOUD_LOOP_WIDTH = 3400;
 const MOTION_SAMPLES = [[0, 1], [20, .8], [45, .65], [75, .5], [110, .4], [150, .3]];
 const wrapPosition = value => ((value % CLOUD_LOOP_WIDTH) + CLOUD_LOOP_WIDTH) % CLOUD_LOOP_WIDTH;
+// Loop x of the open sky between the panels: tracks start 460px left of the screen
+// and each panel covers 368px of the 2046px wall.
+const VISIBLE_START = 850, VISIBLE_SPAN = 1266;
 const SEGMENTER = typeof Intl.Segmenter === 'function' ? new Intl.Segmenter('ko', { granularity: 'grapheme' }) : null;
 
 
@@ -148,12 +151,16 @@ export function layoutClouds(items, previous = new Map(), elapsed = 0) {
   }
   const additions = items.filter(item => !result.has(item.id)).map(item => ({ ...cloudMetrics(item), id: item.id, content: item.content }))
     .sort((a, b) => b.width * b.height - a.width * a.height || a.seed - b.seed);
+  // A post that arrives while the wall is up starts between the two panels, where
+  // its arrival can be seen. A fresh page or a large catch-up still uses the whole loop.
+  const live = previous.size > 0 && additions.length <= 3;
   for (const metrics of additions) {
     const random = randomFrom(metrics.seed);
     let best = null, bestScore = Infinity;
     for (let attempt = 0; attempt < 400; attempt++) {
       const candidate = { ...metrics,
-        x: items.length <= 3 ? wrapPosition(1030 + random() * 620 - metrics.speed * elapsed) : random() * CLOUD_LOOP_WIDTH,
+        x: items.length <= 3 ? wrapPosition(1030 + random() * 620 - metrics.speed * elapsed)
+          : live ? VISIBLE_START + random() * Math.max(0, VISIBLE_SPAN - metrics.width) : random() * CLOUD_LOOP_WIDTH,
         y: 185 + random() * Math.max(0, WALL_HEIGHT - 211 - metrics.height),
       };
       const rect = textRect(candidate);

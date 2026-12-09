@@ -64,7 +64,7 @@ function MoodForecast({ bubbles }) {
     <div className="mw-eyebrow">지금의 무드 예보</div>
     <div className="mw-forecast-heading"><WeatherIcon className="mw-weather-icon" />
       <h2>{total ? top.forecast : '어떤 기분이든\n들려주세요'}</h2></div>
-    <div className="mw-mood-bars">{counts.filter(entry => entry.id !== 'neutral' || entry.count).map(entry =>
+    <div className="mw-mood-bars">{counts.map(entry =>
       <div className="mw-mood-row" key={entry.id}>
         <span>{entry.label}</span><div className="mw-mood-track"><i style={{ width: `${total ? entry.count / total * 100 : 0}%`, background: entry.color }} /></div>
         <small>{total ? Math.round(entry.count / total * 100) : 0}%</small>
@@ -321,7 +321,7 @@ export default function DisplayApp({ runtimeFactory = createMoodwallDisplayRunti
           {validQr && <p>카메라로 찍어주세요</p>}
         </aside>
         <section className="mw-wall-center">
-          <header className="mw-wall-heading"><div><p>{date}</p><h2>지금 <em>{bubbles.bubbles.length}</em>개의 구름이 머물고 있어요</h2></div><time>{time}</time></header>
+          <header className="mw-wall-heading"><div><p>{date}</p><h2>지금 <em key={bubbles.bubbles.length}>{bubbles.bubbles.length}</em>개의 구름이 머물고 있어요</h2></div><time>{time}</time></header>
         </section>
         <MoodForecast bubbles={bubbles.bubbles} />
       </div>

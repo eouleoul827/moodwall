@@ -24,6 +24,14 @@ describe('retained clouds and departures',()=>{
     act(()=>vi.advanceTimersByTime(901));
     expect(ui.container.querySelector('.rw-cloud-departure')).toBeNull();
   });
+  it('plays the arrival only for a cloud that appears after the first paint',()=>{
+    const ui=render(draw([item(1),item(2)]));
+    expect(ui.container.querySelector('.is-arriving')).toBeNull();
+    ui.rerender(draw([item(1),item(2),item(3)]));
+    expect([...ui.container.querySelectorAll('.is-arriving')].map(node=>node.dataset.cloudTrack)).toEqual(['3']);
+    ui.rerender(draw([item(1),item(2),item(3),item(4)]));
+    expect([...ui.container.querySelectorAll('.is-arriving')].map(node=>node.dataset.cloudTrack)).toEqual(['4']);
+  });
   it('removes the oldest body on the thirty-first completion without moving existing clouds',()=>{
     const pool=Array.from({length:30},(_,i)=>item(i+1));
     const ui=render(draw(pool));
