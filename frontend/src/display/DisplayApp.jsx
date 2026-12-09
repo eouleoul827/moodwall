@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
-import QRCode from 'qrcode';
 import { createMoodwallDisplayRuntime } from '@clients/display/playback-browser.mjs';
 import { DISPLAY_PALETTES, particleStyles, seedFor, themeFor, THEMES } from './themes.js';
 import './display.css';
@@ -14,6 +13,7 @@ import { prepareMoodBackground } from './background/assets.js';
 import { createEasterEggs, EGG_LABELS } from './easter-eggs.js';
 import './easter-eggs.css';
 import LedQr from './LedQr.jsx';
+import { cuteQrDataUrl } from './cute-qr.js';
 import { AUTH_ERRORS, displayRequest, useDisplaySession } from './display-session.js';
 import { createDisplayDiagnostics } from './display-diagnostics.js';
 
@@ -280,8 +280,8 @@ export default function DisplayApp({ runtimeFactory = createMoodwallDisplayRunti
         const ticket = await displayRequest('/api/display/qr', { signal: controller.signal, fetcher: observedFetch });
         const url = new URL(ticket.joinUrl);
         if (!['https:', 'http:'].includes(url.protocol)) throw new Error('INVALID_QR');
-        // One pixel per module; LedQr enlarges it by whole physical pixels.
-        const image = await QRCode.toDataURL(ticket.joinUrl, { errorCorrectionLevel: 'M', margin: 2, scale: 1, color: { dark: '#32372fff', light: '#ffffffff' } });
+        // One SVG unit per module; LedQr enlarges it by whole physical pixels.
+        const image = cuteQrDataUrl(ticket.joinUrl);
         if (!active || invalidated) return;
         const validFor = Date.parse(ticket.validUntil) - Date.parse(ticket.serverNow);
         const rotatesIn = Date.parse(ticket.rotatesAt) - Date.parse(ticket.serverNow);
