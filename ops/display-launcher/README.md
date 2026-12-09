@@ -8,6 +8,8 @@ Windows 직원 계정에 **무드월 전광판 시작**과 **무드월 직원 �
 
 노트북이 서버까지 맡는 도서관 구성에서는 `-ServerRoot <저장소 폴더>`로 설치한다. 직원 아이콘은 **무드월 켜기**와 **무드월 끄기** 두 개가 된다. 켜기는 Docker 시작, 컨테이너 시작, 공개 주소 응답 확인, 전광판 화면 열기를 상태 화면과 함께 처리한다. 끄기는 전용 창을 닫고 컨테이너를 멈춘다. 주소는 `.env`의 `MOODWALL_PUBLIC_ORIGIN`에서 읽고, 다르면 설치를 거부한다. 그 주소가 Tailscale Funnel(`https://…ts.net`)이면 설치와 켜기 때 Tailscale 로그인, 이 노트북의 주소인지, Funnel이 `127.0.0.1:8000`으로 공개되어 있는지를 `tailscale status --json`·`tailscale serve status --json`으로 확인한다. 꺼져 있으면 켜기는 1분 동안 재연결을 기다린 뒤 직원에게 Tailscale **Connect**를 안내한다(`TUNNEL_UNAVAILABLE`). 시험용으로 `-TailscalePath`에 다른 실행 파일을 줄 수 있다. 세 번째 아이콘 **무드월 업데이트**([Update-Moodwall.ps1](Update-Moodwall.ps1))는 담당자가 요청할 때만 누른다. 팀 저장소 `main`을 fast-forward로 받고, 바뀐 곳(화면·서버·DB 마이그레이션·런처)만 다시 만든 뒤 전광판을 다시 켠다. 마이그레이션 전에 실패하면 이전 버전으로 되돌린다. 전체 절차는 [도서관 노트북 운영](../../docs/library-laptop-operation.md)을 따른다. 시작 창은 연결된 화면 가운데 2046×768 전광판 비율에 가장 가까운 화면에 연다.
 
+전광판을 노트북 HDMI가 아니라 LED 플레이어(NovaStar TU15Pro의 ViPlex 웹페이지 위젯)가 여는 경우에는 `-LaptopDisplay Off`로 설치한다. `server.json`에 `laptopDisplay: false`가 저장되고, **무드월 켜기**는 공개 주소 응답까지만 확인한 뒤 노트북 창을 열지 않고 `SERVER_READY`를 남긴다. 전광판 등록은 한 기기만 유지되므로, 노트북 창이 플레이어의 등록을 가져가지 않게 하려는 것이다. 이 값을 생략한 재설치(업데이트 포함)는 이전 선택을 유지하고, 이 값이 없는 기존 `server.json`은 노트북 창을 연다. 절전 설정과 플레이어 등록 절차는 [도서관 노트북 운영](../../docs/library-laptop-operation.md#led-플레이어novastar-tu15proviplex로-송출하는-경우)을 따른다.
+
 ### `0010_cloud_retention` 최초 업그레이드
 
 기존에 설치된 **무드월 업데이트** 아이콘만 실행해 이번 버전으로 처음 올리면 안 된다. 실행 중인 이전 updater는 새 소스를 받은 뒤에도 이전 함수를 사용하며, 설치된 런처를 마지막에 갱신하기 때문이다. 담당자가 새 소스를 먼저 받은 뒤 이 저장소의 `Install.ps1`을 기존 설치와 같은 `-ServerRoot`·`-ComposeFiles`·`-AutoStart` 설정으로 다시 실행해 새 updater를 설치하고, 그다음 업데이트 아이콘을 사용한다. 또는 [도서관 노트북의 수동 업데이트 절차](../../docs/library-laptop-operation.md#코드-업데이트-main-병합-뒤)를 따른다.
@@ -63,7 +65,7 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File ".\ops\display-launcher\
 
 전용 브라우저 프로필에 쿠키를 유지한다. Edge·Chrome의 프로필은 서로 다른 폴더를 사용하며 일반 업무용 프로필과 섞지 않는다. 프로필 폴더를 지우거나 다른 Windows 계정으로 실행하면 전광판을 다시 등록해야 할 수 있다.
 
-현재 백엔드의 장치 자격은 발급 후 30일이다. 만료·관리자 해지·쿠키 삭제 때에는 관리자가 새 등록 코드를 발급한다. 아이콘 설치가 자격을 영구 연장하거나 등록을 우회하지 않는다.
+현재 백엔드의 장치 자격은 마지막 사용 후 180일이다(사용 중 하루 한 번 연장). 만료·관리자 해지·쿠키 삭제 때에는 관리자가 새 등록 코드를 발급한다. 아이콘 설치가 자격을 영구 연장하거나 등록을 우회하지 않는다.
 
 노트북 브라우저를 닫으면 서버의 온라인 허가가 만료된 후 새 접수는 기존 `DISPLAY_OFFLINE` 규칙으로 막힐 수 있다. 전광판 패널만 끄고 브라우저를 계속 실행하면 서버에서 실제 패널 전원은 알 수 없다. [화면 운영 정책](../../docs/display-laptop.md)을 따른다.
 

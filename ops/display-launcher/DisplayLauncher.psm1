@@ -262,14 +262,17 @@ function Get-MoodwallServerConfiguration {
     [CmdletBinding()]
     param(
         [Parameter(Mandatory = $true)][string]$ServerRoot,
-        [Parameter(Mandatory = $true)][string[]]$ComposeFiles
+        [Parameter(Mandatory = $true)][string[]]$ComposeFiles,
+        # False when an LED player (e.g. NovaStar via ViPlex) opens /display itself: the laptop
+        # then only serves, because a laptop window would compete for the single wall credential.
+        [bool]$LaptopDisplay = $true
     )
     $root = ConvertTo-MoodwallAbsolutePath $ServerRoot
     foreach ($file in $ComposeFiles) {
         if ($file -cnotmatch '^compose(\.[a-z0-9-]+)?\.yaml$') { throw ('허용하지 않는 Compose 파일 이름입니다: ' + $file) }
         if (-not [IO.File]::Exists([IO.Path]::Combine($root, $file))) { throw ('Compose 파일이 없습니다: ' + $file) }
     }
-    return [ordered]@{ schemaVersion = 1; serverRoot = $root; composeFiles = @($ComposeFiles) }
+    return [ordered]@{ schemaVersion = 1; serverRoot = $root; composeFiles = @($ComposeFiles); laptopDisplay = $LaptopDisplay }
 }
 
 function Read-MoodwallServerConfiguration {
@@ -281,7 +284,14 @@ function Read-MoodwallServerConfiguration {
     if ($raw.Length -gt 4096) { throw '서버 설정 파일을 확인해 주세요.' }
     $config = $raw | ConvertFrom-Json -ErrorAction Stop
     if ($config.schemaVersion -ne 1 -or $config.serverRoot -isnot [string]) { throw '서버 설정 파일 형식이 올바르지 않습니다.' }
-    return [pscustomobject](Get-MoodwallServerConfiguration -ServerRoot $config.serverRoot -ComposeFiles @($config.composeFiles))
+    # Files written before laptopDisplay existed keep opening the wall on the laptop.
+    $laptopDisplay = $true
+    $property = $config.PSObject.Properties['laptopDisplay']
+    if ($property) {
+        if ($property.Value -isnot [bool]) { throw '서버 설정 파일 형식이 올바르지 않습니다.' }
+        $laptopDisplay = $property.Value
+    }
+    return [pscustomobject](Get-MoodwallServerConfiguration -ServerRoot $config.serverRoot -ComposeFiles @($config.composeFiles) -LaptopDisplay $laptopDisplay)
 }
 
 function Get-MoodwallComposeArguments {
@@ -509,7 +519,7 @@ function Write-MoodwallLauncherEvent {
     [CmdletBinding()]
     param(
         [Parameter(Mandatory = $true)][string]$InstallRoot,
-        [Parameter(Mandatory = $true)][ValidateSet('STARTED', 'ACTIVATED', 'BUSY', 'PROFILE_RUNNING', 'STAFF_WINDOW_OPEN', 'ACTIVATE_FAILED', 'ENDPOINT_UNAVAILABLE', 'LAUNCH_FAILED', 'SETUP_STARTED', 'SETUP_CLOSE_REQUIRED', 'SETUP_FAILED', 'POWER_ON', 'DOCKER_STARTING', 'DOCKER_UNAVAILABLE', 'SERVER_FAILED', 'SERVER_UNAVAILABLE', 'POWER_ON_FAILED', 'POWER_OFF', 'POWER_OFF_FAILED', 'TUNNEL_UNAVAILABLE', 'UPDATE_STARTED', 'UPDATE_NONE', 'UPDATE_DONE', 'UPDATE_FAILED', 'UPDATE_ROLLED_BACK')][string]$Code
+        [Parameter(Mandatory = $true)][ValidateSet('STARTED', 'ACTIVATED', 'BUSY', 'PROFILE_RUNNING', 'STAFF_WINDOW_OPEN', 'ACTIVATE_FAILED', 'ENDPOINT_UNAVAILABLE', 'LAUNCH_FAILED', 'SETUP_STARTED', 'SETUP_CLOSE_REQUIRED', 'SETUP_FAILED', 'POWER_ON', 'DOCKER_STARTING', 'DOCKER_UNAVAILABLE', 'SERVER_FAILED', 'SERVER_UNAVAILABLE', 'POWER_ON_FAILED', 'SERVER_READY', 'POWER_OFF', 'POWER_OFF_FAILED', 'TUNNEL_UNAVAILABLE', 'UPDATE_STARTED', 'UPDATE_NONE', 'UPDATE_DONE', 'UPDATE_FAILED', 'UPDATE_ROLLED_BACK')][string]$Code
     )
     try {
         $logRoot = [IO.Path]::Combine((ConvertTo-MoodwallAbsolutePath $InstallRoot), 'Logs')

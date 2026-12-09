@@ -4,6 +4,8 @@ param()
 # "무드월 켜기" for library staff. The laptop is the server: start Docker Desktop if
 # needed, start the Moodwall containers (DB, API, worker), check that Tailscale publishes
 # the laptop's fixed HTTPS address, then open the wall full screen on the LED panel.
+# With server.json laptopDisplay=false an LED player (ViPlex web page) opens /display itself,
+# so this stops once the public address answers and never opens a laptop window.
 # Staff only double-click; every wait is shown on a full-screen status card.
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
@@ -114,6 +116,14 @@ try {
     }
     if (-not $ready) { Write-MoodwallLauncherEvent $PSScriptRoot SERVER_UNAVAILABLE; throw 'public address unavailable' }
 
+    if (-not $server.laptopDisplay) {
+        # A laptop window would only take the single wall credential away from the LED player.
+        Write-MoodwallLauncherEvent $PSScriptRoot SERVER_READY
+        Set-PowerOnStatus '무드월 서버가 켜졌어요. 전광판 화면은 LED 플레이어가 보여 줘요.'
+        Wait-Responsive 5
+        $script:Form.Close(); $script:Form = $null
+        exit 0
+    }
     $script:Form.Close(); $script:Form = $null
     & ([IO.Path]::Combine($PSScriptRoot, 'Start-Display.ps1'))
     exit 0

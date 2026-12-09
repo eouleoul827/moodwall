@@ -298,6 +298,35 @@ Export-ModuleMember -Function *
     Assert-Equal $LASTEXITCODE 0 'comma-joined compose files accepted'
     Assert-Equal ((($output -join "`n") | ConvertFrom-Json).Server.composeFiles -join ',') 'compose.yaml,compose.library.yaml' 'comma-joined compose files split'
     Assert-Equal ([IO.Directory]::Exists($serverInstall)) $false 'server-mode PlanOnly writes nothing'
+    Assert-Equal $serverPlan.Server.laptopDisplay $true 'first install opens the wall on the laptop by default'
+
+    # LED player mode: "무드월 켜기" serves only, and a reinstall keeps that choice.
+    Assert-Equal $server.laptopDisplay $true 'server configuration defaults to a laptop window'
+    Assert-Equal (Get-MoodwallServerConfiguration -ServerRoot $repo -ComposeFiles @('compose.yaml') -LaptopDisplay $false).laptopDisplay $false 'server-only configuration'
+    $ledInstall = [IO.Path]::Combine($testRoot, 'LED Install')
+    [void][IO.Directory]::CreateDirectory($ledInstall)
+    [IO.File]::WriteAllText([IO.Path]::Combine($ledInstall, 'moodwall-display-launcher.marker'), 'MoodwallDisplayLauncher:1')
+    $ledServerPath = [IO.Path]::Combine($ledInstall, 'server.json')
+    [IO.File]::WriteAllText($ledServerPath, (@{ schemaVersion = 1; serverRoot = $repo; composeFiles = @('compose.yaml') } | ConvertTo-Json))
+    Assert-Equal (Read-MoodwallServerConfiguration -InstallRoot $ledInstall).laptopDisplay $true 'server.json from before the flag keeps the laptop window'
+    [IO.File]::WriteAllText($ledServerPath, ((Get-MoodwallServerConfiguration -ServerRoot $repo -ComposeFiles @('compose.yaml') -LaptopDisplay $false) | ConvertTo-Json))
+    Assert-Equal (Read-MoodwallServerConfiguration -InstallRoot $ledInstall).laptopDisplay $false 'server-only flag round trip'
+    [IO.File]::WriteAllText($ledServerPath, '{"schemaVersion":1,"serverRoot":"' + $repo.Replace('\', '\\') + '","composeFiles":["compose.yaml"],"laptopDisplay":"no"}')
+    Assert-Throws { Read-MoodwallServerConfiguration -InstallRoot $ledInstall } 'non-boolean laptopDisplay rejected'
+    [IO.File]::WriteAllText($ledServerPath, ((Get-MoodwallServerConfiguration -ServerRoot $repo -ComposeFiles @('compose.yaml') -LaptopDisplay $false) | ConvertTo-Json))
+    $output = & $powershell -NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File $installerPath -ServerRoot $repo -InstallRoot $ledInstall -DesktopDirectory $desktopRoot -ComposeFiles 'compose.yaml' -PlanOnly
+    Assert-Equal $LASTEXITCODE 0 'reinstall over a server-only install'
+    Assert-Equal (($output -join "`n") | ConvertFrom-Json).Server.laptopDisplay $false 'reinstall without -LaptopDisplay keeps server-only'
+    $output = & $powershell -NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File $installerPath -ServerRoot $repo -InstallRoot $ledInstall -DesktopDirectory $desktopRoot -ComposeFiles 'compose.yaml' -LaptopDisplay On -PlanOnly
+    Assert-Equal (($output -join "`n") | ConvertFrom-Json).Server.laptopDisplay $true 'explicit -LaptopDisplay On restores the laptop window'
+    $output = & $powershell -NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File $installerPath -ServerRoot $repo -InstallRoot $serverInstall -DesktopDirectory $desktopRoot -LaptopDisplay Off -PlanOnly
+    Assert-Equal (($output -join "`n") | ConvertFrom-Json).Server.laptopDisplay $false 'first install can choose server-only'
+    Invoke-ExpectedInstallerFailure { & $powershell -NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File $installerPath -DisplayUrl 'https://moodwall.school.edu' -InstallRoot $serverInstall -DesktopDirectory $desktopRoot -LaptopDisplay Off -PlanOnly }
+    Assert-Equal ($LASTEXITCODE -ne 0) $true '-LaptopDisplay without a server root is refused'
+    $tokens = $null; $parseErrors = $null
+    [void][Management.Automation.Language.Parser]::ParseFile([IO.Path]::Combine($PSScriptRoot, 'Start-Moodwall.ps1'), [ref]$tokens, [ref]$parseErrors)
+    Assert-Equal @($parseErrors).Count 0 'power-on script parses'
+    Assert-Equal ((Get-Content -Raw -LiteralPath ([IO.Path]::Combine($PSScriptRoot, 'Start-Moodwall.ps1'))) -match 'if \(-not \$server\.laptopDisplay\)') $true 'power-on skips the laptop window in server-only mode'
     Invoke-ExpectedInstallerFailure { & $powershell -NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File $installerPath -ServerRoot $repo -DisplayUrl 'https://other.school.edu' -InstallRoot $serverInstall -DesktopDirectory $desktopRoot -PlanOnly }
     Assert-Equal ($LASTEXITCODE -ne 0) $true 'launcher URL different from PUBLIC_ORIGIN is refused'
     [IO.File]::WriteAllText($envPath, "MOODWALL_PUBLIC_ORIGIN=http://localhost:8000`r`n")

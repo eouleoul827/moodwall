@@ -10,6 +10,9 @@ param(
     # Also start Moodwall right after the staff Windows login.
     [switch]$AutoStart,
     [string]$StartupDirectory = [Environment]::GetFolderPath('Startup'),
+    # Off when an LED player (ViPlex) opens /display: "무드월 켜기" then starts only the server.
+    # Omitted, a reinstall keeps the previous choice; a first install opens the laptop window.
+    [ValidateSet('On', 'Off')][string]$LaptopDisplay,
     # Defaults to the installed tailscale.exe; checked only for a *.ts.net PUBLIC_ORIGIN.
     [string]$TailscalePath
 )
@@ -22,15 +25,16 @@ try {
     $server = $null
     # powershell.exe -File passes "a.yaml,b.yaml" as one string; accept that form too.
     $ComposeFiles = @($ComposeFiles | ForEach-Object { $_ -split ',' } | ForEach-Object { $_.Trim() } | Where-Object { $_ })
-    if ($ServerRoot -and -not $PSBoundParameters.ContainsKey('ComposeFiles')) {
-        # Reinstalling (e.g. from "무드월 업데이트") keeps the compose files chosen at first install.
-        try {
-            $previous = Read-MoodwallServerConfiguration -InstallRoot $InstallRoot
-            if ($previous) { $ComposeFiles = @($previous.composeFiles) }
-        } catch { }
-    }
+    if ($LaptopDisplay -and -not $ServerRoot) { throw '-LaptopDisplay는 -ServerRoot와 함께 사용합니다.' }
+    $previous = $null
     if ($ServerRoot) {
-        $server = Get-MoodwallServerConfiguration -ServerRoot $ServerRoot -ComposeFiles $ComposeFiles
+        # Reinstalling (e.g. from "무드월 업데이트") keeps the choices made at first install.
+        try { $previous = Read-MoodwallServerConfiguration -InstallRoot $InstallRoot } catch { }
+    }
+    if ($previous -and -not $PSBoundParameters.ContainsKey('ComposeFiles')) { $ComposeFiles = @($previous.composeFiles) }
+    $showOnLaptop = if ($LaptopDisplay) { $LaptopDisplay -eq 'On' } elseif ($previous) { [bool]$previous.laptopDisplay } else { $true }
+    if ($ServerRoot) {
+        $server = Get-MoodwallServerConfiguration -ServerRoot $ServerRoot -ComposeFiles $ComposeFiles -LaptopDisplay $showOnLaptop
         # One address everywhere: the wall must be opened at the server's PUBLIC_ORIGIN,
         # otherwise every POST fails the origin check and the wall stays blank.
         $envOrigin = Get-MoodwallEnvOrigin ([IO.Path]::Combine($server.serverRoot, '.env'))
@@ -58,7 +62,8 @@ try {
     $staffShortcut = [pscustomobject]@{ Path = $plan.StaffShortcutPath; Arguments = $plan.StaffShortcutArguments; Description = '패널을 끈 상태에서 등록·설정·진단을 엽니다.' }
     if ($server) {
         # Library staff see exactly two everyday icons: on and off.
-        $startShortcut = [pscustomobject]@{ Path = $plan.PowerOnShortcutPath; Arguments = $plan.PowerOnArguments; Description = '무드월 서버와 전광판 화면을 켭니다.' }
+        $powerOnDescription = if ($showOnLaptop) { '무드월 서버와 전광판 화면을 켭니다.' } else { '무드월 서버를 켭니다. 전광판 화면은 LED 플레이어가 엽니다.' }
+        $startShortcut = [pscustomobject]@{ Path = $plan.PowerOnShortcutPath; Arguments = $plan.PowerOnArguments; Description = $powerOnDescription }
         $shortcuts = @($startShortcut,
             [pscustomobject]@{ Path = $plan.PowerOffShortcutPath; Arguments = $plan.PowerOffArguments; Description = '무드월을 끕니다. 그다음 노트북을 꺼도 됩니다.' },
             $staffShortcut,
@@ -103,7 +108,8 @@ try {
         $shortcut.Save()
     }
     foreach ($entry in $shortcuts) { Write-Output ('설치 완료: ' + $entry.Path) }
-    if ($server) { Write-Output '직원은 매일 [무드월 켜기]와 [무드월 끄기]만 사용합니다. 최초 등록·만료 복구는 직원 설정·점검을 사용해 주세요.' }
+    if ($server -and -not $showOnLaptop) { Write-Output '[무드월 켜기]는 서버만 켭니다. 전광판은 LED 플레이어(ViPlex 웹페이지)가 /display를 열고, 등록도 그 플레이어에서만 합니다.' }
+    elseif ($server) { Write-Output '직원은 매일 [무드월 켜기]와 [무드월 끄기]만 사용합니다. 최초 등록·만료 복구는 직원 설정·점검을 사용해 주세요.' }
     else { Write-Output '평소에는 전광판 시작 아이콘을 사용합니다. 최초 등록·만료 복구는 패널을 끈 상태에서 직원 설정·점검을 사용해 주세요.' }
 } catch {
     Write-Error ('설치하지 못했습니다: ' + $_.Exception.Message)
