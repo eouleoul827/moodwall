@@ -25,7 +25,6 @@
 .mw-cloud-wall.mw-sky-ink-dark .mw-display-frame .mw-wall-heading h2,.mw-cloud-wall.mw-sky-ink-dark .mw-display-frame .mw-wall-heading time{color:#14161B}
 .mw-cloud-wall.mw-sky-ink-dark .rw-empty-sky{color:#14161B}
 .mw-cloud-wall.mw-sky-ink-dark .rw-invitation-copy,.mw-cloud-wall.mw-sky-ink-dark .rw-sparse-invitation{color:#3E4552}
-.mw-cloud-wall .mw-wall-heading .mw-wx-now{margin-left:calc(var(--mw-u) * .9);padding-left:calc(var(--mw-u) * .9);border-left:calc(var(--mw-u) * .12) solid currentColor;white-space:nowrap}
 
 @keyframes mwWxFadeIn{from{opacity:0}to{opacity:1}}
 

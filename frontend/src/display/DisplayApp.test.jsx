@@ -59,15 +59,17 @@ describe('public display', () => {
     expect(screen.queryByText(/폰|30자|1시간에 3번/)).toBeNull(); expectQuiet();
     app.unmount(); expect(app.runtime.stop).toHaveBeenCalledTimes(1); expect(events[0].close).toHaveBeenCalledTimes(1);
   });
-  it('draws the server-read Jeonju weather and captions it beside the date', async () => {
+  it('draws the server-read Jeonju weather and shows it as the forecast icon, without a temperature', async () => {
     // The wall clock follows the ticket's serverNow (09:00Z); the server says it is snowing at -1.4°C.
     const weather = { condition: 'SNOW', temperatureC: -1.4, observedAt: '2026-11-04T08:50:00Z',
       sunrise: '2026-11-03T22:00:00Z', sunset: '2026-11-04T10:00:00Z', serverNow: '2026-11-04T09:00:00Z' };
     const app = harness(vi.fn(async path => response(path === '/api/display/session' ? session
       : path === '/api/display/weather' ? weather : path === '/api/display/diagnostics' ? { accepted: true } : ticket)));
     // The visible clock adopts the server time on its next one-second tick.
-    await waitFor(() => expect(screen.getByText('눈 -1°C')).toBeTruthy(), { timeout: 3000 });
+    await waitFor(() => expect(screen.getByRole('img', { name: '지금 날씨 눈' })).toBeTruthy(), { timeout: 3000 });
     const wall = app.container.querySelector('main');
+    expect(wall.querySelector('.mw-forecast .mw-weather-icon').dataset.weather).toBe('SNOW');
+    expect(wall.textContent).not.toMatch(/°C|눈 -1/);
     expect(wall.classList.contains('mw-sky-ink-dark')).toBe(true);
     expect(wall.classList.contains('mw-display-day')).toBe(true);
     expect(wall.querySelector('.mw-wx-layer:last-child').dataset.weather).toBe('SNOW');
@@ -82,7 +84,7 @@ describe('public display', () => {
     const wall = app.container.querySelector('main');
     expect(wall.querySelector('.mw-wx-layer:last-child').dataset.weather).toBe('DEFAULT');
     expect(wall.classList.contains('mw-sky-ink-dark')).toBe(false);
-    expect(wall.querySelector('.mw-wx-now')).toBeNull(); expectQuiet();
+    expect(wall.querySelector('.mw-forecast .mw-weather-icon').dataset.weather).toBe('DEFAULT'); expectQuiet();
     app.unmount();
   });
   it('does not publish a QR, count or forecast before synchronized authority', async () => {

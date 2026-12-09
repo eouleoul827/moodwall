@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import WeatherSky, { BOLT_CYCLE_MS, PARTICLES, SKY_FADE_MS } from './WeatherSky.jsx';
 import { readFileSync } from 'node:fs';
 import {
-  currentCondition, displayPeriod, parseWeather, skyInk, skyPhase, useDisplayWeather, weatherCaption,
+  currentCondition, displayPeriod, parseWeather, skyInk, skyPhase, useDisplayWeather,
   WEATHER_MAX_BACKOFF_MS, WEATHER_PATH, WEATHER_REFRESH_MS, WEATHER_SKIES, WEATHER_STALE_MS,
 } from './weather.js';
 
@@ -69,11 +69,8 @@ describe('weather reading', () => {
     expect(skyInk('SNOW', 'day')).toBe('dark');
   });
 
-  it('captions the weather in Korean with a rounded temperature', () => {
-    expect(weatherCaption('RAIN', 6.4)).toBe('비 6°C');
-    expect(weatherCaption('SNOW', -2.5)).toBe('눈 -2°C');
-    expect(weatherCaption('CLOUDY', null)).toBe('흐림');
-    expect(weatherCaption(null, 6)).toBe('');
+  it('names the six skies in Korean', () => {
+    expect(WEATHER_SKIES.RAIN.label).toBe('비');
     expect(Object.keys(WEATHER_SKIES)).toEqual(['CLEAR', 'PARTLY_CLOUDY', 'CLOUDY', 'RAIN', 'SNOW', 'STORM']);
   });
 });

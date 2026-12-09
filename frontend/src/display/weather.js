@@ -72,12 +72,6 @@ export function skyInk(condition, phase) {
   return WEATHER_SKIES[condition].lightInk[phase] ? 'light' : 'dark';
 }
 
-export function weatherCaption(condition, temperatureC) {
-  if (!condition) return '';
-  const label = WEATHER_SKIES[condition].label;
-  return temperatureC === null ? label : `${label} ${Math.round(temperatureC)}°C`;
-}
-
 /** Once when the wall opens, then every ten minutes. Failure keeps the last reading and
  *  doubles the wait up to an hour. Nothing is reported to diagnostics. */
 export function useDisplayWeather(fetcher, enabled) {
