@@ -321,7 +321,7 @@ export default function DisplayApp({ runtimeFactory = createMoodwallDisplayRunti
           {validQr && <p>카메라로 찍어주세요</p>}
         </aside>
         <section className="mw-wall-center">
-          <header className="mw-wall-heading"><div className="mw-wall-clock"><p>{date}</p><time>{time}</time></div><h2>지금 <em>{bubbles.bubbles.length}</em>개의 구름이 머물고 있어요</h2></header>
+          <header className="mw-wall-heading"><div><p>{date}</p><h2>지금 <em>{bubbles.bubbles.length}</em>개의 구름이 머물고 있어요</h2></div><time>{time}</time></header>
         </section>
         <MoodForecast bubbles={bubbles.bubbles} />
       </div>
