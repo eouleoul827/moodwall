@@ -667,6 +667,18 @@ class PlaybackService:
             "SELECT count(*) AS n FROM presentation_items WHERE board_id=%s AND status IN ('READY','INTERRUPTED')",
             (board_id,),
         )
+        # Clouds that finished their spotlight today, including those already gone
+        # from the wall; receipts outlive the day (24 h), hidden ones never count.
+        midnight = midnight_after(now)
+        today = await one(
+            conn,
+            """SELECT count(*) AS n FROM submission_receipts r
+            WHERE r.board_id=%s AND r.business_date=%s AND r.completed_at IS NOT NULL
+              AND r.presentation_status IS DISTINCT FROM 'HIDDEN'
+              AND NOT EXISTS (SELECT 1 FROM operator_audit_logs a WHERE a.board_id=r.board_id
+                AND a.action='HIDE_SUBMISSION' AND a.target_id=r.id AND a.occurred_at>=%s AND a.occurred_at<%s)""",
+            (board_id, business_day(now), midnight - timedelta(days=1), midnight),
+        )
         result = {
             "displayProtocolVersion": "2",
             "boardId": str(board_id),
@@ -680,6 +692,7 @@ class PlaybackService:
             "revision": str(board["state_version"]),
             "mode": effective_mode(board),
             "waitingCount": waiting["n"],
+            "todayCount": today["n"],
             "attempt": view,
         }
         if view and view["status"] == "DONE" and view["presentationStatus"] == "DONE":

@@ -105,7 +105,7 @@ describe('public display', () => {
   it('renders cloud artwork and cache counts without the removed helper labels', async () => {
     const app = harness(); await waitFor(() => expect(app.runtime.start).toHaveBeenCalled());
     act(() => app.wiring.renderBubbles({ visible: true, bubbles: [{ ...item, content: '오늘도 수고했어' }], totalCount: 450 }));
-    expect(screen.getByRole('heading', { name: /지금 1개의 구름이\s*머물고 있어요/ })).toBeTruthy();
+    expect(screen.getByRole('heading', { name: /^1개의 구름이\s*머물다 갔어요$/ })).toBeTruthy();
     expect(screen.queryByText('이 화면에 남은 기분 기준')).toBeNull();
     expect(screen.queryByText(/450|°C|약 1분|3회 경고|5회 정지/)).toBeNull();
     expect(screen.getByLabelText('오늘도 수고했어').closest('.rw-reading-cloud').dataset.cloudShape).toBeTruthy();
@@ -279,14 +279,47 @@ describe('public display', () => {
     expect(app.runtime.resetAuthentication).not.toHaveBeenCalled();
     expect(screen.getByAltText('기분을 남기는 참여 QR 코드')).toBeTruthy(); app.unmount();
   });
-  it('keeps the count and forecast aligned with the newest thirty clouds', async () => {
+  it('shows the newest thirty clouds but counts the whole day in the heading', async () => {
     const app = harness(); await waitFor(() => expect(app.runtime.start).toHaveBeenCalled());
     const many = Array.from({ length: 45 }, (_, index) => ({ ...item, content: `구름 ${index}`,
       id: `00000000-0000-4000-8000-${String(index).padStart(12, '0')}` }));
+    const heading = () => document.querySelector('.mw-wall-heading em').textContent;
     act(() => app.wiring.renderBubbles({ visible: true, bubbles: many, totalCount: 45 }));
     expect(document.querySelectorAll('.rw-cloud-track')).toHaveLength(30);
     expect(screen.queryByText('구름 0')).toBeNull(); expect(screen.getByText('구름 44')).toBeTruthy();
-    expect(document.querySelector('.mw-wall-heading em').textContent).toBe('30'); app.unmount();
+    // Before the server's day count arrives, the heading never shows fewer than are on screen.
+    expect(heading()).toBe('30');
+    act(() => app.wiring.onState({ source: 'playback', connected: true, mode: 'MOODWALL', todayCount: 57 }));
+    expect(heading()).toBe('57'); expect(document.querySelectorAll('.rw-cloud-track')).toHaveLength(30);
+    expect(screen.getByRole('heading', { name: /^57개의 구름이\s*머물다 갔어요$/ })).toBeTruthy();
+    // Only playback state carries the day count; a snapshot without it leaves the heading alone.
+    act(() => app.wiring.onState({ source: 'snapshot', connected: true, mode: 'MOODWALL', todayCount: 3 }));
+    expect(heading()).toBe('57');
+    act(() => app.wiring.onState({ source: 'playback', connected: true, mode: 'MOODWALL', todayCount: 12 }));
+    expect(heading()).toBe('30'); app.unmount();
+  });
+  it('keeps everyday clouds on the wall and in the spotlight but out of the forecast', async () => {
+    const app = harness(); await waitFor(() => expect(app.runtime.start).toHaveBeenCalled());
+    const cloud = (index, sceneId) => ({ ...item, sceneId, content: `구름 ${index}`,
+      id: `00000000-0000-4000-8000-${String(index).padStart(12, '0')}` });
+    const rows = () => [...document.querySelectorAll('.mw-mood-row')]
+      .map(row => [row.querySelector('span').textContent, row.querySelector('small').textContent]);
+    const forecast = () => document.querySelector('.mw-forecast h2').textContent;
+    expect(forecast()).toBe('어떤 기분이든\n들려주세요');
+    act(() => app.wiring.renderBubbles({ visible: true, bubbles: [cloud(1, 'neutral'), cloud(2, 'neutral')], totalCount: 2 }));
+    expect(document.querySelectorAll('.rw-cloud-track')).toHaveLength(2);
+    expect(rows().map(([label]) => label)).toEqual(['축하', '기쁨', '응원', '설렘', '피곤', '슬픔', '화남']);
+    expect(rows().every(([, share]) => share === '0%')).toBe(true);
+    expect(forecast()).toBe('여러 기분이 머무는 곳');
+    act(() => app.wiring.renderBubbles({ visible: true, totalCount: 6, bubbles: [cloud(1, 'neutral'), cloud(2, 'neutral'),
+      cloud(3, 'joy'), cloud(4, 'joy'), cloud(5, 'joy'), cloud(6, 'sadness')] }));
+    expect(document.querySelectorAll('.rw-cloud-track')).toHaveLength(6);
+    expect(document.querySelector('.mw-wall-heading em').textContent).toBe('6');
+    expect(Object.fromEntries(rows())).toMatchObject({ 기쁨: '75%', 슬픔: '25%', 축하: '0%' });
+    expect(forecast()).toBe('웃음이 모이고 있어요');
+    act(() => app.wiring.renderer.show(cloud(7, 'neutral')));
+    expect(screen.getByRole('region', { name: '새로운 메시지' }).querySelector('.mw-emotion-pill').textContent).toBe('일상');
+    app.unmount();
   });
   it('recovers from malformed successful proxy responses without exposing them', async () => {
     vi.useFakeTimers(); let attempts = 0;

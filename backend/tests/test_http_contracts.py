@@ -20,7 +20,7 @@ from inference.fake import FakeAnalyzer
 
 CONTRACT_PATH = Path(__file__).resolve().parents[1] / "app" / "resources" / "openapi.json"
 CONTRACT = json.loads(CONTRACT_PATH.read_text(encoding="utf-8"))
-CONTRACT_SHA256 = "87c8d8344688c3d08cba05a776db0ad30f31b77803b58170188a5edf84323337"
+CONTRACT_SHA256 = "bafbae04837a6e1d0ef5862d4372b1d0ceeef8f17e124f984ad6751d4a0b45d5"
 METHODS = {"get", "post", "put", "patch", "delete", "head", "options", "trace"}
 PRIVATE_FIELDS = {
     "participantId",

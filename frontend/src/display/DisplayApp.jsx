@@ -16,7 +16,7 @@ import { AUTH_ERRORS, displayRequest, useDisplaySession } from './display-sessio
 import { createDisplayDiagnostics } from './display-diagnostics.js';
 
 const EMPTY_BUBBLES = { visible: false, bubbles: [], totalCount: 0 };
-// The heading, forecast and drifting field describe the same retained pool.
+// The forecast and drifting field describe the same retained pool; the heading counts the whole day.
 export const MAX_DRIFTING_CLOUDS = 30;
 const RECHECK_AFTER_403_MS = 30_000;
 function WeatherIcon({ className = '' }) {
@@ -49,21 +49,27 @@ function SceneParticles({ item }) {
 }
 
 
+// Everyday (neutral) clouds still get their spotlight and drift on the wall, but the
+// forecast only weighs the seven moods against each other, so its bars add up to 100%.
+const FORECAST_MOODS = Object.keys(THEMES).filter(id => id !== 'neutral');
+
 function MoodForecast({ bubbles }) {
   const counts = useMemo(() => {
-    const values = Object.keys(THEMES).map(id => ({ id, ...THEMES[id], count: 0 }));
+    const values = FORECAST_MOODS.map(id => ({ id, ...THEMES[id], count: 0 }));
     for (const bubble of bubbles) {
-      const value = values.find(entry => entry.id === bubble.sceneId) || values.at(-1);
-      value.count++;
+      const value = values.find(entry => entry.id === bubble.sceneId);
+      if (value) value.count++;
     }
     return values;
   }, [bubbles]);
-  const total = bubbles.length;
+  const total = counts.reduce((sum, entry) => sum + entry.count, 0);
   const top = counts.reduce((a, b) => a.count >= b.count ? a : b);
+  // Only everyday clouds in the sky: nothing to weigh, but the sky is not empty either.
+  const heading = total ? top.forecast : bubbles.length ? THEMES.neutral.forecast : '어떤 기분이든\n들려주세요';
   return <aside className="mw-forecast" aria-label="이 화면의 기분 분포">
     <div className="mw-eyebrow">지금의 무드 예보</div>
     <div className="mw-forecast-heading"><WeatherIcon className="mw-weather-icon" />
-      <h2>{total ? top.forecast : '어떤 기분이든\n들려주세요'}</h2></div>
+      <h2>{heading}</h2></div>
     <div className="mw-mood-bars">{counts.map(entry =>
       <div className="mw-mood-row" key={entry.id}>
         <span>{entry.label}</span><div className="mw-mood-track"><i style={{ width: `${total ? entry.count / total * 100 : 0}%`, background: entry.color }} /></div>
@@ -88,7 +94,7 @@ export default function DisplayApp({ runtimeFactory = createMoodwallDisplayRunti
   const [bubbles, setBubbles] = useState(EMPTY_BUBBLES), [spotlight, setSpotlight] = useState(null);
   const [qr, setQr] = useState(null), [mode, setMode] = useState('MOODWALL'), [now, setNow] = useState(Date.now());
   const [authority, setAuthority] = useState({ connected: false, until: 0 });
-  const [fatal, setFatal] = useState(false);
+  const [fatal, setFatal] = useState(false), [todayCount, setTodayCount] = useState(null);
   const sceneElement = useRef(null), runtimeRef = useRef(null), diagnosticsRef = useRef(null), spotlightRef = useRef(null);
   const eggsRef = useRef(null);
   if (!eggsRef.current) eggsRef.current = easterEggs || createEasterEggs();
@@ -219,6 +225,7 @@ export default function DisplayApp({ runtimeFactory = createMoodwallDisplayRunti
         }
         if (state.serverNow) syncClock(state.serverNow);
         if (state.mode) { currentMode = state.mode; setMode(state.mode); }
+        if (state.source === 'playback' && Number.isInteger(state.todayCount)) setTodayCount(state.todayCount);
         if (state.mode && state.mode !== 'MOODWALL' || Array.isArray(state.removedIds) && state.removedIds.includes(spotlightRef.current?.id)) {
           renderer.hide(); runtimeRef.current?.player?.pause('HIDDEN');
         }
@@ -302,6 +309,8 @@ export default function DisplayApp({ runtimeFactory = createMoodwallDisplayRunti
   const date = new Intl.DateTimeFormat('ko-KR', { timeZone: 'Asia/Seoul', month: 'long', day: 'numeric', weekday: 'long' }).format(now);
   const time = new Intl.DateTimeFormat('ko-KR', { timeZone: 'Asia/Seoul', hour: '2-digit', minute: '2-digit', hour12: false }).format(now);
   const period = periodFor(now), palette = DISPLAY_PALETTES[period], theme = themeFor(spotlight, period);
+  // The wall shows at most 30; the server counts every cloud of the day. Never fewer than are on screen.
+  const dayCount = Math.max(todayCount ?? 0, bubbles.bubbles.length);
   if (!session || fatal) return <DisplayBackdrop />;
 
   return <main className={`mw-display mw-cloud-wall mw-display-${period}`} style={{ '--scene-color': theme.color, '--scene-tint': theme.tint,
@@ -321,7 +330,7 @@ export default function DisplayApp({ runtimeFactory = createMoodwallDisplayRunti
           {validQr && <p>카메라로 찍어주세요</p>}
         </aside>
         <section className="mw-wall-center">
-          <header className="mw-wall-heading"><div><p>{date}</p><h2>지금 <em key={bubbles.bubbles.length}>{bubbles.bubbles.length}</em>개의 구름이 머물고 있어요</h2></div><time>{time}</time></header>
+          <header className="mw-wall-heading"><div><p>{date}</p><h2><em key={dayCount}>{dayCount}</em>개의 구름이 머물다 갔어요</h2></div><time>{time}</time></header>
         </section>
         <MoodForecast bubbles={bubbles.bubbles} />
       </div>
