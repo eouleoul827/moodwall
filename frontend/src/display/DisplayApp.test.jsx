@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import DisplayApp from './DisplayApp.jsx';
 import { createEasterEggs } from './easter-eggs.js';
 
-vi.mock('qrcode', () => ({ default: { toDataURL: vi.fn(async () => 'data:image/png;base64,cXI=') } }));
+vi.mock('qrcode', () => ({ default: { create: vi.fn(() => ({ modules: { size: 21, get: () => 0 } })) } }));
 vi.mock('./background/assets.js', () => ({ assetUrl: file=>`/assets/${file}`, prepareMoodBackground: vi.fn(async () => {}) }));
 const session = { csrfToken: 'display-csrf', boardId: '00000000-0000-4000-8000-000000000001', mode: 'MOODWALL', credentialExpiresAt: '2027-01-01T00:00:00Z' };
 const ticket = { joinUrl: 'https://school.example/join#ticket=private-qr-ticket', rotatesAt: '2026-11-04T09:05:00Z', validUntil: '2026-11-04T09:10:00Z', serverNow: '2026-11-04T09:00:00Z' };
@@ -175,8 +175,8 @@ describe('public display', () => {
     expectQuiet();app.unmount();
   });
   it('keeps the runtime alive when QR conversion fails', async () => {
-    const { default: QRCode } = await import('qrcode'); QRCode.toDataURL.mockRejectedValueOnce(new Error('SECRET_QR_FAILURE'));
-    const app = harness(); await waitFor(() => expect(QRCode.toDataURL).toHaveBeenCalled());
+    const { default: QRCode } = await import('qrcode'); QRCode.create.mockImplementationOnce(() => { throw new Error('SECRET_QR_FAILURE'); });
+    const app = harness(); await waitFor(() => expect(QRCode.create).toHaveBeenCalled());
     expect(app.runtime.stop).not.toHaveBeenCalled(); expect(screen.queryByText('SECRET_QR_FAILURE')).toBeNull(); expectQuiet();
   });
   it('does not restart a fifteen-second playback on same-credential session checks', async () => {

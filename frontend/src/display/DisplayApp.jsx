@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
-import QRCode from 'qrcode';
+import jjCheer from './background/mascot/jj-3d-cheer.webp';
 import { createMoodwallDisplayRuntime } from '@clients/display/playback-browser.mjs';
 import { DISPLAY_PALETTES, particleStyles, periodFor, seedFor, themeFor, THEMES } from './themes.js';
 import './display.css';
@@ -12,6 +12,7 @@ import { prepareMoodBackground } from './background/assets.js';
 import { createEasterEggs, EGG_LABELS } from './easter-eggs.js';
 import './easter-eggs.css';
 import LedQr from './LedQr.jsx';
+import { cuteQrDataUrl } from './cute-qr.js';
 import { AUTH_ERRORS, displayRequest, useDisplaySession } from './display-session.js';
 import { createDisplayDiagnostics } from './display-diagnostics.js';
 
@@ -266,8 +267,8 @@ export default function DisplayApp({ runtimeFactory = createMoodwallDisplayRunti
         const ticket = await displayRequest('/api/display/qr', { signal: controller.signal, fetcher: observedFetch });
         const url = new URL(ticket.joinUrl);
         if (!['https:', 'http:'].includes(url.protocol)) throw new Error('INVALID_QR');
-        // One pixel per module; LedQr enlarges it by whole physical pixels.
-        const image = await QRCode.toDataURL(ticket.joinUrl, { errorCorrectionLevel: 'M', margin: 2, scale: 1, color: { dark: '#32372fff', light: '#ffffffff' } });
+        // One SVG unit per module; LedQr enlarges it by whole physical pixels.
+        const image = cuteQrDataUrl(ticket.joinUrl);
         if (!active || invalidated) return;
         const validFor = Date.parse(ticket.validUntil) - Date.parse(ticket.serverNow);
         const rotatesIn = Date.parse(ticket.rotatesAt) - Date.parse(ticket.serverNow);
@@ -327,7 +328,8 @@ export default function DisplayApp({ runtimeFactory = createMoodwallDisplayRunti
           <div className="mw-wordmark">MOOD WALL</div>
           <h1>오늘 기분,<br />한 줄로 남겨요</h1>
           <div className="mw-qr-box">{validQr ? <LedQr image={qr.image} alt="기분을 남기는 참여 QR 코드" /> : <WeatherIcon />}</div>
-          {validQr && <p>카메라로 찍어주세요</p>}
+          <div className="mw-qr-buddy">{validQr && <p>카메라로 찍어주세요</p>}
+            <img src={jjCheer} alt="" width="1020" height="1200" decoding="async" /></div>
         </aside>
         <section className="mw-wall-center">
           <header className="mw-wall-heading"><div><p>{date}</p><h2><em key={dayCount}>{dayCount}</em>개의 구름이 머물다 갔어요</h2></div><time>{time}</time></header>
