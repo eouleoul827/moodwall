@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
-import jjCheer from './background/mascot/jj-3d-cheer.webp';
 import { createMoodwallDisplayRuntime } from '@clients/display/playback-browser.mjs';
 import { DISPLAY_PALETTES, particleStyles, periodFor, seedFor, themeFor, THEMES } from './themes.js';
 import './display.css';
@@ -328,8 +327,7 @@ export default function DisplayApp({ runtimeFactory = createMoodwallDisplayRunti
           <div className="mw-wordmark">MOOD WALL</div>
           <h1>오늘 기분,<br />한 줄로 남겨요</h1>
           <div className="mw-qr-box">{validQr ? <LedQr image={qr.image} alt="기분을 남기는 참여 QR 코드" /> : <WeatherIcon />}</div>
-          <div className="mw-qr-buddy">{validQr && <p>카메라로 찍어주세요</p>}
-            <img src={jjCheer} alt="" width="1020" height="1200" decoding="async" /></div>
+          {validQr && <p>카메라로 찍어주세요</p>}
         </aside>
         <section className="mw-wall-center">
           <header className="mw-wall-heading"><div><p>{date}</p><h2><em key={dayCount}>{dayCount}</em>개의 구름이 머물다 갔어요</h2></div><time>{time}</time></header>
