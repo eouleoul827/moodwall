@@ -71,3 +71,16 @@ export function advanceCloudMotion(states, seconds) {
   }
   return states;
 }
+
+// One straight piece of the drift for the compositor to play: where each cloud is now
+// and where the simulation puts it `seconds` later, without touching `states`. The end
+// is unwrapped so a piece never runs backwards across the loop seam; the next piece
+// starts again from the wrapped position, which is off screen.
+export function planCloudSegment(states, seconds) {
+  const ahead=new Map([...states].map(([id,cloud])=>[id,{...cloud}]));
+  advanceCloudMotion(ahead,seconds);
+  return new Map([...states].map(([id,cloud])=>{
+    const next=ahead.get(id);
+    return [id,{ x0:cloud.x, y0:cloud.y, x1:cloud.x+distanceX(next.x-cloud.x), y1:next.y }];
+  }));
+}

@@ -1,8 +1,17 @@
-import React, { useMemo, useRef, useId, useEffect, useState } from 'react';
+import React, { memo, useMemo, useRef, useId, useEffect, useState } from 'react';
 import { layoutClouds } from './cloud-layout.mjs';
-import { advanceCloudMotion, reconcileCloudMotion } from './cloud-motion.mjs';
+import { advanceCloudMotion, planCloudSegment, reconcileCloudMotion } from './cloud-motion.mjs';
 import { createDeparture, departureReason } from './cloud-departure.mjs';
 import './rounded-clouds.css';
+
+// The drift is played by the compositor, one straight two-second piece per cloud planned
+// every second, so neither the clock nor a new post can stall it and the LED player does
+// no per-frame style work. Moving the clouds from a frame loop instead restyled every
+// cloud's whole subtree each frame (the position variables are inherited), which the
+// player could not keep up with. A browser without element.animate still uses that loop.
+const PIECE_SECONDS = 2, REPLAN_MS = 1000;
+// Tracks start this many LED pixels left of the screen (rounded-clouds.css).
+const TRACK_LEFT = 460;
 
 const TINTS = {
   celebration: '#fce9d7', joy: '#f9e0e9', support: '#e0eafd', excitement: '#eee3fa',
@@ -27,17 +36,28 @@ function Cloud({ cloud, departing = false }) {
   </article>;
 }
 
-export default function RoundedCloudField({ view, period = 'night', paused = false, serverNow = Date.now() }) {
+function RoundedCloudField({ view, period = 'night', paused = false, serverNow = Date.now() }) {
   const motion = useRef(new Map());
   const tracks = useRef(new Map());
   const departing = useRef([]);
   // Clouds that appear after the first paint play one arrival; a page load does not.
   const seeded = useRef(false), arrivals = useRef(new Set());
+  // Compositor drift: the time the simulation stands at (null while stopped) and the
+  // piece each track is playing.
+  const clock = useRef(null), pieces = useRef(new Map()), compositor = useRef(false);
   const [departureVersion, setDepartureVersion] = useState(0);
+  // Brings the simulation to `now`. After a stall it catches up at most one piece, which
+  // is where the compositor holds the cloud once its piece has ended.
+  const settle = now => {
+    if (clock.current!==null) advanceCloudMotion(motion.current,Math.min(PIECE_SECONDS,Math.max(0,(now-clock.current)/1000)));
+    clock.current=now;
+  };
   const pool = view?.visible ? (view.bubbles || []).slice(-30) : [];
   const signature = JSON.stringify([Boolean(view?.visible), pool.map(item => [item.id, item.content, item.sceneId, item.contentDeleteAt, item.completedSequence])]);
   const clouds = useMemo(() => {
     const time=performance.now();
+    // Departures and kept clouds start from where the compositor shows them now.
+    if (compositor.current && clock.current!==null) settle(time);
     const ids=new Set(pool.map(item=>item.id));
     const arriving=pool.some(item=>!motion.current.has(item.id));
     if (!view?.visible) departing.current=[];
@@ -65,6 +85,58 @@ export default function RoundedCloudField({ view, period = 'night', paused = fal
     return ()=>clearTimeout(timer);
   },[clouds,departureVersion]);
   useEffect(() => {
+    const reduced=window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+      && !document.documentElement.classList.contains('mw-signage');
+    const still=paused || !clouds.length || reduced;
+    if (!clouds.length) clock.current=null;
+    const first=tracks.current.values().next().value;
+    compositor.current=typeof first?.animate==='function';
+    if (compositor.current) {
+      // CSS pixels per LED pixel, read from a track's left edge (-22.4829 --mw-u).
+      const scale=()=>{
+        const track=tracks.current.values().next().value;
+        const left=track ? parseFloat(getComputedStyle(track).left) : NaN;
+        return left<0 ? left/-TRACK_LEFT : 1;
+      };
+      const at=(x,y,k)=>`translate3d(${(x*k).toFixed(2)}px,${(y*k).toFixed(2)}px,0)`;
+      const drop=keep=>{
+        for (const [id,piece] of pieces.current) if (!keep.has(id)) { piece.cancel(); pieces.current.delete(id); }
+      };
+      let timer;
+      const plan=()=>{
+        settle(performance.now());
+        const k=scale(), segment=planCloudSegment(motion.current,PIECE_SECONDS);
+        for (const [id,piece] of segment) {
+          const track=tracks.current.get(id);
+          if (!track) continue;
+          const from=at(piece.x0,piece.y0,k);
+          // The resting transform is where the piece starts, so a cancelled piece never jumps.
+          track.style.transform=from;
+          const next=track.animate([{ transform:from },{ transform:at(piece.x1,piece.y1,k) }],
+            { duration:PIECE_SECONDS*1000, easing:'linear', fill:'forwards' });
+          pieces.current.get(id)?.cancel();
+          pieces.current.set(id,next);
+        }
+        drop(new Set(segment.keys()));
+        timer=setTimeout(plan,REPLAN_MS);
+      };
+      if (still) {
+        if (clock.current!==null) settle(performance.now());
+        drop(new Set());
+        const k=scale();
+        for (const cloud of motion.current.values()) {
+          const track=tracks.current.get(cloud.id);
+          if (track) track.style.transform=at(cloud.x,cloud.y,k);
+        }
+        // Time does not pass for the clouds while they are still.
+        clock.current=null;
+        return;
+      }
+      plan();
+      const replan=()=>{ clearTimeout(timer); plan(); };
+      window.addEventListener('resize',replan);
+      return ()=>{ clearTimeout(timer); window.removeEventListener('resize',replan); };
+    }
     const paint = () => {
       for (const cloud of motion.current.values()) {
         const track=tracks.current.get(cloud.id);
@@ -74,9 +146,7 @@ export default function RoundedCloudField({ view, period = 'night', paused = fal
       }
     };
     paint();
-    if (paused || !clouds.length) return;
-    const reduced=window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-    if (reduced && !document.documentElement.classList.contains('mw-signage')) return;
+    if (still) return;
     let frame, last=null;
     const tick = now => {
       // Background tabs resume from the current location without a catch-up jump.
@@ -112,3 +182,8 @@ export default function RoundedCloudField({ view, period = 'night', paused = fal
     {clouds.length===1&&<div className="rw-sparse-invitation">작은 한마디로 우리의 하늘을 채워 줘.</div>}
   </section>;
 }
+
+// The wall's clock ticks every second and passes serverNow along; it is read only when
+// the posts change, so a tick alone must not re-render thirty clouds.
+export default memo(RoundedCloudField, (before, after) =>
+  before.view===after.view && before.period===after.period && before.paused===after.paused);

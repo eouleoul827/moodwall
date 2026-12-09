@@ -1,7 +1,7 @@
 // @vitest-environment node
 import assert from 'node:assert/strict';
 import { describe, expect, it } from 'vitest';
-import { advanceCloudMotion, reconcileCloudMotion, MOTION } from './cloud-motion.mjs';
+import { advanceCloudMotion, planCloudSegment, reconcileCloudMotion, MOTION } from './cloud-motion.mjs';
 
 const DT = 1 / 30;
 const wrap = value => ((value % MOTION.loop) + MOTION.loop) % MOTION.loop;
@@ -108,5 +108,21 @@ describe('continuous cloud motion', () => {
     for (const [id, item] of forward) for (const key of ['x', 'y', 'vx', 'vy']) {
       expect(item[key]).toBeCloseTo(reverse.get(id)[key], 7);
     }
+  });
+
+  it('plans a compositor piece that ends where the simulation does and never runs back across the seam', () => {
+    const states = reconcileCloudMotion([cloud('seam', 3, { x: MOTION.loop-10, y: 300 }), cloud('near', 4, { x: 1000, y: 330 }), cloud('far', 5, { x: 2000, y: 500 })]);
+    const before = new Map([...states].map(([id, item]) => [id, { ...item }]));
+    const pieces = planCloudSegment(states, 2);
+    // Planning does not move the clouds themselves.
+    for (const [id, item] of states) expect(item).toEqual(before.get(id));
+    const ahead = advanceCloudMotion(new Map([...states].map(([id, item]) => [id, { ...item }])), 2);
+    for (const [id, piece] of pieces) {
+      expect(piece.x0).toBe(states.get(id).x); expect(piece.y0).toBe(states.get(id).y);
+      expect(wrap(piece.x1)).toBeCloseTo(ahead.get(id).x, 9); expect(piece.y1).toBe(ahead.get(id).y);
+      // Two seconds of wind, forwards, even for the cloud that wraps.
+      expect(piece.x1-piece.x0).toBeGreaterThan(20); expect(piece.x1-piece.x0).toBeLessThan(60);
+    }
+    expect(pieces.get('seam').x1).toBeGreaterThan(MOTION.loop);
   });
 });
