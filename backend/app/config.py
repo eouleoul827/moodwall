@@ -49,6 +49,9 @@ class Settings(BaseSettings):
         exclude=True,
     )
     auto_strikes: bool = True
+    # Posts per student in a rolling hour. 0 = unlimited (the 10-second
+    # cooldown and one-post-in-review rule still apply).
+    hourly_submission_limit: int = Field(default=3, ge=0, le=100)
     model_bundle_version: str = "fake-v1"
     inference_policy_version: str = "inference-v1"
     moderation_policy_version: str = "moderation-v1"

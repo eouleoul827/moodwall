@@ -2,9 +2,11 @@
 # Start: docker compose -f compose.yaml -f compose.frontend.yaml -f compose.claude.yaml up -d --build
 # Only the worker receives the API key.
 # Production (compose.library.yaml) refuses the starter lexicon, so Claude uses the reviewed copy.
+# Hourly post limit is off (0 = unlimited); the 10-second cooldown still applies.
 services:
   api:
     environment:
+      MOODWALL_HOURLY_SUBMISSION_LIMIT: "0"
       MOODWALL_MODEL_BUNDLE_VERSION: claude-haiku-5-5-v1
       MOODWALL_INFERENCE_POLICY_VERSION: claude-inference-v1
       MOODWALL_LEXICON_PATH: /srv/backend/app/resources/lexicon-production.json

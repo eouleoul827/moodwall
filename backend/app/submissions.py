@@ -20,7 +20,8 @@ from app.domain import (
 from app.errors import Problem
 
 
-async def usage_for(conn, participant_id: UUID, now=None):
+async def usage_for(conn, participant_id: UUID, now=None, limit: int = 3):
+    """limit is the posts allowed per rolling hour; 0 means unlimited."""
     now = now or await db_time(conn)
     participant = await one(conn, "SELECT last_submission_at FROM participants WHERE id=%s", (participant_id,))
     if participant is None:
@@ -56,11 +57,13 @@ async def usage_for(conn, participant_id: UUID, now=None):
     suspended = daily["banned_until"] if daily and daily["banned_until"] and daily["banned_until"] > now else None
     return {
         "windowSeconds": 3600,
-        "limit": 3,
+        "limit": limit,
         "usedCount": len(rows),
         "pendingCount": int(active is not None),
-        "remainingSlots": max(0, 3 - len(rows)),
-        "nextSlotAt": rows[0]["accepted_at"] + timedelta(hours=1) if len(rows) >= 3 else None,
+        "remainingSlots": max(0, limit - len(rows)) if limit else None,
+        "nextSlotAt": rows[len(rows) - limit]["accepted_at"] + timedelta(hours=1)
+        if limit and len(rows) >= limit
+        else None,
         "businessDate": business_day(now),
         "violationCount": violations,
         "warning": violations >= 3,
@@ -98,7 +101,7 @@ class SubmissionService:
             async with conn.transaction():
                 await conn.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY")
                 await self.auth.recheck(actor, conn)
-                return await usage_for(conn, actor.id)
+                return await usage_for(conn, actor.id, limit=self.settings.hourly_submission_limit)
 
     async def submit(self, actor, key: UUID, content: str, emoji_id: str):
         try:
@@ -185,7 +188,8 @@ class SubmissionService:
                 or session["admission_expires_at"] <= now
             ):
                 raise Problem(403, "ADMISSION_EXPIRED", "전광판의 최신 QR을 다시 스캔해 주세요.")
-            usage = await usage_for(conn, actor.id, now)
+            limit = self.settings.hourly_submission_limit
+            usage = await usage_for(conn, actor.id, now, limit)
             if usage["suspendedUntil"]:
                 raise Problem(403, "PARTICIPANT_SUSPENDED")
             if usage["activeSubmissionId"]:
@@ -194,7 +198,7 @@ class SubmissionService:
                 raise Problem(
                     429, "SUBMISSION_COOLDOWN", retry_after=math.ceil((usage["nextSubmissionAt"] - now).total_seconds())
                 )
-            if usage["usedCount"] >= 3:
+            if limit and usage["usedCount"] >= limit:
                 raise Problem(429, "QUOTA_EXCEEDED", retry_after=math.ceil((usage["nextSlotAt"] - now).total_seconds()))
             board = await one(
                 conn, "SELECT submissions_paused FROM board_runtime WHERE id=%s", (self.settings.board_id,)

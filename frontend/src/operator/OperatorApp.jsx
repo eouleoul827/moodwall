@@ -5,7 +5,7 @@ import DisplayDiagnostics from "./DisplayDiagnostics.jsx";
 
 const emotionNames = {
   CELEBRATION: "축하", JOY: "기쁨", SUPPORT: "응원", EXCITEMENT: "설렘",
-  TIRED: "피곤", SADNESS: "슬픔", ANGER: "화남", NEUTRAL: "차분함",
+  TIRED: "피곤", SADNESS: "슬픔", ANGER: "화남", NEUTRAL: "기타",
 };
 const statusNames = {
   PENDING: "준비 중", PROCESSING: "준비 중", APPROVED: "검수 완료", REJECTED: "수정 필요",

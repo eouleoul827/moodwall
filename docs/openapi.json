@@ -5093,7 +5093,9 @@
           },
           "limit": {
             "type": "integer",
-            "const": 3
+            "minimum": 0,
+            "maximum": 100,
+            "description": "Posts allowed per rolling hour. 0 means unlimited."
           },
           "usedCount": {
             "type": "integer",
@@ -5107,9 +5109,17 @@
             "maximum": 1
           },
           "remainingSlots": {
-            "type": "integer",
-            "minimum": 0,
-            "maximum": 3
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 100
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "null when limit is 0 (unlimited)."
           },
           "nextSlotAt": {
             "anyOf": [

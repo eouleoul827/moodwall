@@ -227,7 +227,8 @@ class PlaybackService:
                 or session["admission_expires_at"] <= now
             ):
                 raise Problem(403, "ADMISSION_EXPIRED")
-            usage = await usage_for(conn, actor.id, now)
+            limit = self.settings.hourly_submission_limit
+            usage = await usage_for(conn, actor.id, now, limit)
             if usage["suspendedUntil"]:
                 raise Problem(403, "PARTICIPANT_SUSPENDED")
             if usage["activeSubmissionId"]:
@@ -238,7 +239,7 @@ class PlaybackService:
                     "SUBMISSION_COOLDOWN",
                     retry_after=max(1, math.ceil((usage["nextSubmissionAt"] - now).total_seconds())),
                 )
-            if usage["usedCount"] >= 3:
+            if limit and usage["usedCount"] >= limit:
                 raise Problem(
                     429, "QUOTA_EXCEEDED", retry_after=max(1, math.ceil((usage["nextSlotAt"] - now).total_seconds()))
                 )

@@ -109,6 +109,42 @@ async def test_three_approved_in_rolling_window_block_new_intent_even_after_hide
         assert (await one(conn, "SELECT count(*) AS n FROM submissions WHERE participant_id=%s", (actor.id,)))["n"] == 3
 
 
+async def test_unlimited_hourly_limit_accepts_a_fourth_post_but_keeps_cooldown(
+    clients,
+    system,
+    database,
+    settings,
+    monkeypatch,
+):
+    monkeypatch.setattr(settings, "hourly_submission_limit", 0)
+    actor = await student_actor(clients, system, settings)
+    async with database.connection() as conn, conn.transaction():
+        now = await db_time(conn)
+        await one(conn, "SELECT id FROM participants WHERE id=%s FOR UPDATE", (actor.id,))
+        for minutes in (59, 30, 0):
+            await seed_approved(conn, settings, actor.id, now - timedelta(minutes=minutes))
+        await conn.execute("UPDATE participants SET last_submission_at=%s WHERE id=%s", (now, actor.id))
+
+    async def same_moment(conn):
+        return now
+
+    monkeypatch.setattr("app.submissions.db_time", same_moment)
+    usage = (await clients["student"].get("/api/me/usage")).json()
+    assert usage["limit"] == 0 and usage["usedCount"] == 3
+    assert usage["remainingSlots"] is None and usage["nextSlotAt"] is None
+    cooling = await post_mention(clients["student"])
+    assert cooling.status_code == 429 and cooling.json()["code"] == "SUBMISSION_COOLDOWN"
+
+    async def after_cooldown(conn):
+        return now + timedelta(seconds=11)
+
+    monkeypatch.setattr("app.submissions.db_time", after_cooldown)
+    accepted = await post_mention(clients["student"])
+    assert accepted.status_code == 202, accepted.text
+    after = (await clients["student"].get("/api/me/usage")).json()
+    assert after["usedCount"] == 4 and after["remainingSlots"] is None
+
+
 async def test_exact_sixty_minute_lower_bound_refunds_one_slot(
     clients,
     system,

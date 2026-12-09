@@ -7,7 +7,7 @@ export const THEMES = Object.freeze({
   tired: { label: '피곤', color: '#8A8F99', day: '#C9CDD6', night: '#424860', effect: 'clouds', forecast: '잠깐 쉬어가도 괜찮아요' },
   sadness: { label: '슬픔', color: '#4FA3C7', day: '#9FD3EC', night: '#1E5F80', effect: 'rain', forecast: '토닥토닥이 필요한 시간' },
   anger: { label: '화남', color: '#E0453A', day: '#F6A79F', night: '#7E2C26', effect: 'embers', forecast: '숨을 고르는 시간' },
-  neutral: { label: '일상', color: '#A89B7D', day: '#DDD5C1', night: '#514A3C', effect: 'float', forecast: '여러 기분이 머무는 곳' },
+  neutral: { label: '기타', color: '#A89B7D', day: '#DDD5C1', night: '#514A3C', effect: 'float', forecast: '여러 기분이 머무는 곳' },
 });
 
 export const DISPLAY_PALETTES = Object.freeze({
