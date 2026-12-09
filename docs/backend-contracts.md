@@ -222,6 +222,8 @@ QR 만료 시 초안은 원래 탭에 남긴다. 새 QR이 새 탭에서 열려�
 
 전광판 브라우저는 마지막 성공 snapshot 이후 30초 동안 갱신이 없으면 글·QR을 가리고 연결 확인 화면을 보여 준다. SSE가 끊겨도 REST snapshot이 계속 성공하면 최신성을 유지한 것으로 판단한다. 문서 hidden 중에는 heartbeat를 멈추고 visible 복귀 때 session·snapshot·QR을 재동기화한 후 재개한다. 향후 챗봇을 같은 웹 문서 안에 연결하면 연결은 유지하며 별도 mode API를 호출한다. 초기 구현에는 챗봇 연동을 요구하지 않는다. [노트북 화면 수락 조건](display-laptop.md)
 
+`GET /api/display/weather`(`DisplayWeather`)는 전광판 쿠키로만 읽는다. 하늘을 그리는 값만 담는다: `condition`(CLEAR·PARTLY_CLOUDY·CLOUDY·RAIN·SNOW·STORM 또는 null), `temperatureC`, `observedAt`, 서버가 계산한 오늘(KST) `sunrise`·`sunset`, `serverNow`. 요청이 들어올 때 외부를 호출하지 않고, 별도 작업이 15분마다 받아 둔 메모리 값을 돌려준다. 측정 후 2시간이 지난 값과 날씨를 끈 서버는 날씨 필드를 null로 보낸다. 날씨는 DB에 저장하지 않고 revision·snapshot 동기화와 무관하며, 실패해도 전광판의 최신성 판단이나 접수를 바꾸지 않는다. 계약 버전은 그대로 두는 추가 API다. [날씨 하늘](design-integration.md#날씨-하늘)
+
 ## 5. 표준 근거와 프로젝트 선택의 경계
 
 | 항목 | 적용한 근거 | 이 프로젝트가 별도로 정한 값·방식 |

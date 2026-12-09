@@ -94,6 +94,11 @@ class Settings(BaseSettings):
     read_display_per_minute: int = Field(default=240, ge=1, le=100000)
     read_operator_per_minute: int = Field(default=120, ge=1, le=100000)
     write_per_minute: int = Field(default=120, ge=1, le=100000)
+    # The wall's weather sky. The server alone asks Open-Meteo (no key) about these
+    # coordinates, Jeonju University by default; "off" keeps the default sky.
+    weather_provider: Literal["off", "open-meteo"] = "open-meteo"
+    weather_latitude: float = Field(default=35.8131, ge=-90, le=90)
+    weather_longitude: float = Field(default=127.0896, ge=-180, le=180)
 
     @model_validator(mode="after")
     def validate_environment(self):

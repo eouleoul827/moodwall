@@ -206,6 +206,8 @@ export default function OperatorApp({ api = defaultRequest }) {
           {cursor && <button className="operator-more" type="button" disabled={busy} onClick={() => void refresh(cursor)}>이전 글 더 보기</button>}
         </section>
       </>}
-    <footer className="operator-footer">서로의 마음이 편히 머무는 곳, 무드월.</footer>
+    <footer className="operator-footer">서로의 마음이 편히 머무는 곳, 무드월.
+      {/* Open-Meteo data is CC BY 4.0: the display's weather sky credits its source here. */}
+      <small>전광판 날씨: <a href="https://open-meteo.com/" target="_blank" rel="noreferrer">Weather data by Open-Meteo.com</a> (<a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noreferrer">CC BY 4.0</a>)</small></footer>
   </main>;
 }

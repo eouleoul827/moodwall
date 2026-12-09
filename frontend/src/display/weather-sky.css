@@ -1,0 +1,36 @@
+/* Weather sky behind the message clouds (see WeatherSky.jsx). Its loops are Web Animations of
+   transform or opacity started there; CSS keeps only the one-time fade of a new sky. Sizes avoid
+   inset and aspect-ratio for the TU15Pro LED player's Chromium ~80. */
+.mw-wx-sky,.mw-wx-layer,.mw-wx-gradient,.mw-wx-stars,.mw-wx-overcast,.mw-wx-rain,.mw-wx-snow,.mw-wx-lightning{position:absolute;top:0;right:0;bottom:0;left:0;overflow:hidden;pointer-events:none}
+.mw-wx-layer.is-entering{animation:mwWxFadeIn 4s ease both}
+
+.mw-wx-sun{position:absolute;left:57.5%;top:-45%;width:calc(var(--mw-u) * 31.7);height:calc(var(--mw-u) * 31.7);border-radius:50%;background:radial-gradient(circle,rgba(255,248,214,.95) 0%,rgba(255,236,170,.55) 22%,rgba(255,236,170,.18) 45%,rgba(255,236,170,0) 70%)}
+.mw-wx-stars i{position:absolute;width:calc(var(--mw-u) * var(--s));height:calc(var(--mw-u) * var(--s));border-radius:50%;background:#fff}
+
+/* Unstroked, textless and faint, behind the message clouds, so they never read as posts. */
+.mw-wx-overcast-cloud{position:absolute;left:calc(var(--mw-u) * -62);width:calc(var(--mw-u) * var(--w));height:calc(var(--mw-u) * var(--h))}
+.mw-wx-overcast-cloud svg{display:block;width:100%;height:100%}
+
+.mw-wx-rain i{position:absolute;top:0;width:calc(var(--mw-u) * .13);height:calc(var(--mw-u) * var(--len));border-radius:calc(var(--mw-u) * .13);background:linear-gradient(180deg,rgba(235,244,255,0) 0%,rgba(235,244,255,.55) 100%)}
+
+.mw-wx-snow>i{position:absolute;top:0;display:block;width:calc(var(--mw-u) * var(--s));height:calc(var(--mw-u) * var(--s));border-radius:50%;background:#fff;box-shadow:0 0 calc(var(--mw-u) * .25) rgba(70,90,120,.35)}
+
+/* One soft glow in a narrow strip; never the whole wall (photosensitivity). */
+.mw-wx-bolt{position:absolute;top:-1%;width:calc(var(--mw-u) * 4.5);height:calc(var(--mw-u) * 15.75);opacity:0;transform:scale(var(--bolt-scale));transform-origin:50% 0}
+.mw-wx-bolt svg{position:relative;display:block;width:100%;height:100%}
+.mw-wx-bolt-glow{position:absolute;left:-90%;right:-90%;top:-10%;bottom:20%;border-radius:50%;background:radial-gradient(closest-side,rgba(255,250,210,.32),rgba(255,250,210,0))}
+
+/* Dark text over the bright daytime skies. */
+.mw-cloud-wall.mw-sky-ink-dark .mw-display-frame .mw-wall-heading p{color:#3E4552}
+.mw-cloud-wall.mw-sky-ink-dark .mw-display-frame .mw-wall-heading h2,.mw-cloud-wall.mw-sky-ink-dark .mw-display-frame .mw-wall-heading time{color:#14161B}
+.mw-cloud-wall.mw-sky-ink-dark .rw-empty-sky{color:#14161B}
+.mw-cloud-wall.mw-sky-ink-dark .rw-invitation-copy,.mw-cloud-wall.mw-sky-ink-dark .rw-sparse-invitation{color:#3E4552}
+.mw-cloud-wall .mw-wall-heading .mw-wx-now{margin-left:calc(var(--mw-u) * .9);padding-left:calc(var(--mw-u) * .9);border-left:calc(var(--mw-u) * .12) solid currentColor;white-space:nowrap}
+
+@keyframes mwWxFadeIn{from{opacity:0}to{opacity:1}}
+
+/* Staff previews honour reduced motion; the signage wall does not (see DisplayApp). */
+@media (prefers-reduced-motion:reduce){
+  :root:not(.mw-signage) .mw-wx-layer{animation:none!important}
+  :root:not(.mw-signage) .mw-wx-rain,:root:not(.mw-signage) .mw-wx-snow,:root:not(.mw-signage) .mw-wx-lightning{display:none}
+}

@@ -2,11 +2,13 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import QRCode from 'qrcode';
 import { createMoodwallDisplayRuntime } from '@clients/display/playback-browser.mjs';
-import { DISPLAY_PALETTES, particleStyles, periodFor, seedFor, themeFor, THEMES } from './themes.js';
+import { DISPLAY_PALETTES, particleStyles, seedFor, themeFor, THEMES } from './themes.js';
 import './display.css';
 import './display-scene.css';
 import DisplayBackdrop from './DisplayBackdrop.jsx';
 import RoundedCloudField from './RoundedCloudField.jsx';
+import WeatherSky from './WeatherSky.jsx';
+import { currentCondition, displayPeriod, skyInk, skyPhase, useDisplayWeather, weatherCaption } from './weather.js';
 import MoodBackground from './background/MoodBackground.jsx';
 import { prepareMoodBackground } from './background/assets.js';
 import { createEasterEggs, EGG_LABELS } from './easter-eggs.js';
@@ -78,15 +80,6 @@ function MoodForecast({ bubbles }) {
   </aside>;
 }
 
-function Sky({ period }) {
-  return <div className={`mw-sky mw-sky-${period}`} aria-hidden="true">
-    <div className="mw-day-glow" />
-    <div className="mw-night-stars">{Array.from({ length: 36 }, (_, index) =>
-      <i key={index} style={{ left: `${(index * 137 + 17) % 100}%`, top: `${(index * 29 + 7) % 72}%`,
-        '--star-delay': `${-(index % 7)}s`, '--star-duration': `${3 + index % 4}s` }} />)}</div>
-  </div>;
-}
-
 export default function DisplayApp({ runtimeFactory = createMoodwallDisplayRuntime, fetcher = fetch, BubbleFieldComponent = RoundedCloudField, easterEggs }) {
   // Only a new credential starts a new runtime. Session metadata can refresh
   // independently; playback/snapshot responses remain authoritative for mode.
@@ -95,6 +88,8 @@ export default function DisplayApp({ runtimeFactory = createMoodwallDisplayRunti
   const [qr, setQr] = useState(null), [mode, setMode] = useState('MOODWALL'), [now, setNow] = useState(Date.now());
   const [authority, setAuthority] = useState({ connected: false, until: 0 });
   const [fatal, setFatal] = useState(false), [todayCount, setTodayCount] = useState(null);
+  // Jeonju University weather and today's sun, read by the server (never by this page).
+  const weather = useDisplayWeather(fetcher, Boolean(session));
   const sceneElement = useRef(null), runtimeRef = useRef(null), diagnosticsRef = useRef(null), spotlightRef = useRef(null);
   const eggsRef = useRef(null);
   if (!eggsRef.current) eggsRef.current = easterEggs || createEasterEggs();
@@ -308,19 +303,21 @@ export default function DisplayApp({ runtimeFactory = createMoodwallDisplayRunti
   }, [wallAvailable]);
   const date = new Intl.DateTimeFormat('ko-KR', { timeZone: 'Asia/Seoul', month: 'long', day: 'numeric', weekday: 'long' }).format(now);
   const time = new Intl.DateTimeFormat('ko-KR', { timeZone: 'Asia/Seoul', hour: '2-digit', minute: '2-digit', hour12: false }).format(now);
-  const period = periodFor(now), palette = DISPLAY_PALETTES[period], theme = themeFor(spotlight, period);
+  const period = displayPeriod(now, weather?.sun), palette = DISPLAY_PALETTES[period], theme = themeFor(spotlight, period);
+  const condition = currentCondition(weather, now), phase = skyPhase(now, weather?.sun);
+  const weatherText = weatherCaption(condition, weather?.temperatureC ?? null);
   // The wall shows at most 30; the server counts every cloud of the day. Never fewer than are on screen.
   const dayCount = Math.max(todayCount ?? 0, bubbles.bubbles.length);
   if (!session || fatal) return <DisplayBackdrop />;
 
-  return <main className={`mw-display mw-cloud-wall mw-display-${period}`} style={{ '--scene-color': theme.color, '--scene-tint': theme.tint,
+  return <main className={`mw-display mw-cloud-wall mw-display-${period}${skyInk(condition, phase) === 'dark' ? ' mw-sky-ink-dark' : ''}`} style={{ '--scene-color': theme.color, '--scene-tint': theme.tint,
     '--mw-bg': palette.bg, '--mw-panel': palette.panel, '--mw-ink': palette.ink, '--mw-sub': palette.sub,
     '--mw-line': palette.line, '--mw-track': palette.track, '--mw-sky-top': palette.skyTop,
     '--mw-sky-bottom': palette.skyBottom, '--mw-cloud-ink': palette.cloudInk, '--mw-shadow': palette.shadow }}>
     {!wallAvailable && <DisplayBackdrop />}
     <div className="mw-display-frame">
     <div className="mw-wall-content" hidden={!wallAvailable}>
-      <Sky period={period} />
+      <WeatherSky condition={condition} phase={phase} />
       <BubbleFieldComponent view={bubbles} period={period} serverNow={now} />
       <div className="mw-wall-layout">
         <aside className="mw-join-panel">
@@ -330,7 +327,7 @@ export default function DisplayApp({ runtimeFactory = createMoodwallDisplayRunti
           {validQr && <p>카메라로 찍어주세요</p>}
         </aside>
         <section className="mw-wall-center">
-          <header className="mw-wall-heading"><div><p>{date}</p><h2><em key={dayCount}>{dayCount}</em>개의 구름이 머물다 갔어요</h2></div><time>{time}</time></header>
+          <header className="mw-wall-heading"><div><p>{date}{weatherText && <span className="mw-wx-now">{weatherText}</span>}</p><h2><em key={dayCount}>{dayCount}</em>개의 구름이 머물다 갔어요</h2></div><time>{time}</time></header>
         </section>
         <MoodForecast bubbles={bubbles.bubbles} />
       </div>

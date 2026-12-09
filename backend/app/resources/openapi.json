@@ -846,6 +846,67 @@
         }
       }
     },
+    "/api/display/weather": {
+      "get": {
+        "operationId": "getDisplayWeather",
+        "summary": "등록된 전광판의 날씨 하늘(전주대학교 기준)",
+        "tags": [
+          "display"
+        ],
+        "security": [
+          {
+            "displaySession": []
+          }
+        ],
+        "description": "Cache-Control: no-store. 서버가 Open-Meteo(CC BY 4.0)에서 15분마다 읽은 현재 날씨와 서버가 계산한 오늘의 일출·일몰. 전광판은 외부 날씨 서비스에 직접 접속하지 않는다. 읽기에 실패했거나 관측이 2시간보다 오래됐으면 condition·temperatureC·observedAt은 null이고 전광판은 기본 하늘을 쓴다. 일출·일몰은 날씨 읽기와 무관하게 제공한다.",
+        "responses": {
+          "200": {
+            "description": "성공",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DisplayWeather"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "description": "서버가 생성한 요청 UUID. Problem.requestId와 동일. 외부 입력을 그대로 사용하지 않음.",
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              },
+              "Cache-Control": {
+                "description": "모든 /api 성공·오류 응답. 인증 응답의 공유 캐시 방지.",
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "405": {
+            "$ref": "#/components/responses/Error405"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error503"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          }
+        }
+      }
+    },
     "/api/display/state": {
       "get": {
         "operationId": "getDisplayState",
@@ -5604,6 +5665,71 @@
           "joinUrl",
           "rotatesAt",
           "validUntil",
+          "serverNow"
+        ]
+      },
+      "DisplayWeather": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "condition": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "CLEAR",
+              "PARTLY_CLOUDY",
+              "CLOUDY",
+              "RAIN",
+              "SNOW",
+              "STORM",
+              null
+            ],
+            "description": "WMO 날씨 코드를 시안의 하늘로 묶은 값. 0·1 CLEAR, 2 PARTLY_CLOUDY, 3·45·48 CLOUDY, 이슬비·비·소나기 RAIN, 눈 SNOW, 뇌우 STORM."
+          },
+          "temperatureC": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": -60,
+            "maximum": 60,
+            "description": "섭씨 기온, 소수 첫째 자리."
+          },
+          "observedAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "sunrise": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time",
+            "description": "서버 계산값. 해가 뜨지 않거나 지지 않는 날에만 null."
+          },
+          "sunset": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "serverNow": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "condition",
+          "temperatureC",
+          "observedAt",
+          "sunrise",
+          "sunset",
           "serverNow"
         ]
       },

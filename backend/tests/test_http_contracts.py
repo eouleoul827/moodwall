@@ -20,7 +20,7 @@ from inference.fake import FakeAnalyzer
 
 CONTRACT_PATH = Path(__file__).resolve().parents[1] / "app" / "resources" / "openapi.json"
 CONTRACT = json.loads(CONTRACT_PATH.read_text(encoding="utf-8"))
-CONTRACT_SHA256 = "bafbae04837a6e1d0ef5862d4372b1d0ceeef8f17e124f984ad6751d4a0b45d5"
+CONTRACT_SHA256 = "d79fd784f779ff08a295847acd61f8c07c9c999851bd02c80ee1e26f9e22fca6"
 METHODS = {"get", "post", "put", "patch", "delete", "head", "options", "trace"}
 PRIVATE_FIELDS = {
     "participantId",
@@ -89,7 +89,7 @@ def test_packaged_contract_matches_pinned_and_repository_copy():
         for method, entry in path.items()
         if method in METHODS
     ]
-    assert len(operations) == len(set(operations)) == 44
+    assert len(operations) == len(set(operations)) == 45
 
 
 def test_server_expiry_and_local_bubble_retention_are_separate_contracts():
@@ -230,7 +230,7 @@ async def test_runtime_operation_methods_and_normalized_paths_match_contract(sys
         if not operation_id:
             continue
         actual.extend((operation_id, method.lower(), normalize(route.path)) for method in route.methods)
-    assert len(actual) == len(set(actual)) == 44
+    assert len(actual) == len(set(actual)) == 45
     assert set(actual) == expected
 
 
@@ -264,6 +264,16 @@ async def test_display_qr_heartbeat_and_snapshot_shapes(clients):
     assert int(snapshot["deviceGeneration"]) >= 1
     assert _parsed_time(snapshot["ambientUntil"]) > _parsed_time(snapshot["serverNow"])
     _no_private_fields(snapshot)
+
+
+@pytest.mark.integration
+async def test_display_weather_shape_and_display_only_access(clients):
+    # Maintenance is off in tests, so nothing is fetched: the sun alone, and a null condition.
+    weather = _validate(await clients["display"].get("/api/display/weather"), "DisplayWeather")
+    assert weather["condition"] is None and weather["temperatureC"] is None and weather["observedAt"] is None
+    assert _parsed_time(weather["sunrise"]) < _parsed_time(weather["sunset"])
+    for role in ("student", "stranger"):
+        _validate(await clients[role].get("/api/display/weather"), "Problem", 401)
 
 
 @pytest.mark.integration

@@ -59,6 +59,32 @@ describe('public display', () => {
     expect(screen.queryByText(/폰|30자|1시간에 3번/)).toBeNull(); expectQuiet();
     app.unmount(); expect(app.runtime.stop).toHaveBeenCalledTimes(1); expect(events[0].close).toHaveBeenCalledTimes(1);
   });
+  it('draws the server-read Jeonju weather and captions it beside the date', async () => {
+    // The wall clock follows the ticket's serverNow (09:00Z); the server says it is snowing at -1.4°C.
+    const weather = { condition: 'SNOW', temperatureC: -1.4, observedAt: '2026-11-04T08:50:00Z',
+      sunrise: '2026-11-03T22:00:00Z', sunset: '2026-11-04T10:00:00Z', serverNow: '2026-11-04T09:00:00Z' };
+    const app = harness(vi.fn(async path => response(path === '/api/display/session' ? session
+      : path === '/api/display/weather' ? weather : path === '/api/display/diagnostics' ? { accepted: true } : ticket)));
+    // The visible clock adopts the server time on its next one-second tick.
+    await waitFor(() => expect(screen.getByText('눈 -1°C')).toBeTruthy(), { timeout: 3000 });
+    const wall = app.container.querySelector('main');
+    expect(wall.classList.contains('mw-sky-ink-dark')).toBe(true);
+    expect(wall.classList.contains('mw-display-day')).toBe(true);
+    expect(wall.querySelector('.mw-wx-layer:last-child').dataset.weather).toBe('SNOW');
+    expect(app.fetcher.mock.calls.filter(([path]) => path === '/api/display/weather')).toHaveLength(1);
+    app.unmount();
+  });
+  it('keeps the approved sky when the server has no weather route', async () => {
+    const app = harness(vi.fn(async path => path === '/api/display/weather' ? response({ code: 'NOT_FOUND' }, 404)
+      : response(path === '/api/display/session' ? session : path === '/api/display/diagnostics' ? { accepted: true } : ticket)));
+    await waitFor(() => expect(app.fetcher.mock.calls.some(([path]) => path === '/api/display/weather')).toBe(true));
+    await act(async () => {});
+    const wall = app.container.querySelector('main');
+    expect(wall.querySelector('.mw-wx-layer:last-child').dataset.weather).toBe('DEFAULT');
+    expect(wall.classList.contains('mw-sky-ink-dark')).toBe(false);
+    expect(wall.querySelector('.mw-wx-now')).toBeNull(); expectQuiet();
+    app.unmount();
+  });
   it('does not publish a QR, count or forecast before synchronized authority', async () => {
     const app = harness(undefined, false);
     await waitFor(() => expect(app.runtime.start).toHaveBeenCalled());
