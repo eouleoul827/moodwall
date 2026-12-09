@@ -66,6 +66,14 @@ flowchart LR
 - 런처 설치 도구는 이 값을 `.env`에서 직접 읽고, 다르면 설치를 거부한다. `.ts.net` 주소면 Tailscale이 로그인되어 있는지, 이 노트북의 주소인지, Funnel이 `127.0.0.1:8000`으로 공개되어 있는지도 확인한다.
 - 직원 설정 화면도 주소가 다르면 경고한다.
 
+**검수 worker는 학교 DNS에 직접 묻는다.** `compose.library.yaml`의 worker에 `dns: [202.31.224.3, 202.31.240.2]`를 둔다.
+
+- 이유: 이 노트북의 Windows는 응답하지 않는 Tailscale 어댑터의 IPv6 DNS(`fec0::…`)부터 묻는다. 그래서 캐시에 없는 주소를 찾는 데 12초가 걸리고, Docker는 4초 만에 포기한다. 이 설정이 없을 때는 한동안 조용하다가 들어온 첫 글의 검수 호출이 실패해 **준비 불가**(`PREPARATION_UNAVAILABLE`)로 끝났다(2026-12-09, 24건 중 10건).
+- 학교가 DNS 서버를 바꾸거나 노트북을 다른 네트워크로 옮기면 모든 글이 **준비 불가**가 된다. `ipconfig /all`에서 이더넷의 DNS 서버를 확인해 `dns:` 값을 고치고 worker를 다시 만든다.
+  ```powershell
+  docker compose -f compose.yaml -f compose.frontend.yaml -f compose.claude.yaml -f compose.library.yaml up -d --no-build worker
+  ```
+
 ## 4. 최초 1회 설치 (개발자 또는 관리자)
 
 현장에서 순서대로 따라 할 체크리스트(사람·코딩 에이전트 겸용, 직원 안내 포함)는 [11.10 노트북 세팅](11.10-노트북-세팅.md)에 있다.

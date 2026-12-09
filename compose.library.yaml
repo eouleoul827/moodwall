@@ -19,3 +19,12 @@ services:
   worker:
     environment:
       MOODWALL_ENVIRONMENT: production
+    # The worker asks the school DNS directly instead of Windows. Windows on this laptop
+    # first queries the Tailscale adapter's unanswered IPv6 DNS (fec0::), so a lookup it
+    # has not cached takes 12 s, and Docker's resolver gives up after 4 s: the first post
+    # after a quiet spell failed as PREPARATION_UNAVAILABLE. If the laptop's network DNS
+    # changes (ipconfig /all), update these and recreate the worker.
+    # See docs/library-laptop-operation.md.
+    dns:
+      - 202.31.224.3
+      - 202.31.240.2
