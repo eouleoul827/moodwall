@@ -24,6 +24,14 @@ describe('retained clouds and departures',()=>{
     act(()=>vi.advanceTimersByTime(901));
     expect(ui.container.querySelector('.rw-cloud-departure')).toBeNull();
   });
+  it('plays the arrival only for a cloud that appears after the first paint',()=>{
+    const ui=render(draw([item(1),item(2)]));
+    expect(ui.container.querySelector('.is-arriving')).toBeNull();
+    ui.rerender(draw([item(1),item(2),item(3)]));
+    expect([...ui.container.querySelectorAll('.is-arriving')].map(node=>node.dataset.cloudTrack)).toEqual(['3']);
+    ui.rerender(draw([item(1),item(2),item(3),item(4)]));
+    expect([...ui.container.querySelectorAll('.is-arriving')].map(node=>node.dataset.cloudTrack)).toEqual(['4']);
+  });
   it('removes the oldest body on the thirty-first completion without moving existing clouds',()=>{
     const pool=Array.from({length:30},(_,i)=>item(i+1));
     const ui=render(draw(pool));
@@ -71,5 +79,37 @@ describe('retained clouds and departures',()=>{
     act(()=>frame(10_016));
     expect(Number(track.style.getPropertyValue('--rw-x'))).toBeGreaterThan(moved);
     ui.unmount();expect(frame).toBeNull();
+  });
+  it('lets the compositor play the drift in straight pieces that join up across re-plans and pauses',()=>{
+    const played=[];
+    HTMLElement.prototype.animate=function(keyframes,options){ const piece={target:this,keyframes,options,cancel:vi.fn()}; played.push(piece); return piece; };
+    let t=0; const clock=vi.spyOn(performance,'now').mockImplementation(()=>t);
+    try {
+      const view={visible:true,bubbles:[item(1),item(2)]};
+      const ui=render(<RoundedCloudField view={view} serverNow={now}/>);
+      const track=ui.container.querySelector('[data-cloud-track="1"]');
+      const x=transform=>Number(/translate3d\(([-\d.]+)px/.exec(transform)[1]);
+      const pieces=()=>played.filter(piece=>piece.target===track);
+      expect(pieces()).toHaveLength(1);
+      expect(pieces()[0].options).toEqual({duration:2000,easing:'linear',fill:'forwards'});
+      expect(track.style.transform).toBe(pieces()[0].keyframes[0].transform);
+      const [x0,x1]=pieces()[0].keyframes.map(frame=>x(frame.transform));
+      expect(x1-x0).toBeGreaterThan(20);
+      // One second later the next piece starts where the first one is halfway through.
+      t=1000; act(()=>vi.advanceTimersByTime(1000));
+      expect(pieces()).toHaveLength(2); expect(pieces()[0].cancel).toHaveBeenCalled();
+      expect(x(pieces()[1].keyframes[0].transform)).toBeCloseTo((x0+x1)/2,0);
+      // A paused wall rests where the clouds are and lets no time pass for them.
+      t=1500; ui.rerender(<RoundedCloudField view={view} paused serverNow={now}/>);
+      expect(pieces()[1].cancel).toHaveBeenCalled();
+      const resting=x(track.style.transform);
+      expect(resting).toBeCloseTo(x0+(x1-x0)*.75,0);
+      t=9000; act(()=>vi.advanceTimersByTime(7500));
+      expect(pieces()).toHaveLength(2);
+      ui.rerender(<RoundedCloudField view={view} serverNow={now}/>);
+      expect(pieces()).toHaveLength(3);
+      expect(x(pieces()[2].keyframes[0].transform)).toBeCloseTo(resting,5);
+      ui.unmount();
+    } finally { delete HTMLElement.prototype.animate; clock.mockRestore(); }
   });
 });

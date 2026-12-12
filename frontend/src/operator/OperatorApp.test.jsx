@@ -8,6 +8,13 @@ const rejected = status => Object.assign(new Error("synthetic"), { status, code:
 afterEach(() => window.history.replaceState(null, "", "/"));
 
 describe("operator API connection", () => {
+  it("credits Open-Meteo, the source of the display's weather sky (CC BY 4.0)", async () => {
+    render(<OperatorApp api={vi.fn(async () => { throw rejected(401); })} />);
+    expect(screen.getByRole("link", { name: "Weather data by Open-Meteo.com" }).getAttribute("href")).toBe("https://open-meteo.com/");
+    expect(screen.getByRole("link", { name: "CC BY 4.0" }).getAttribute("href")).toBe("https://creativecommons.org/licenses/by/4.0/");
+    await screen.findByRole("heading", { level: 1 });
+  });
+
   it.each([
     [{ mode: "OPEN", transportConfigured: true, workerReady: false }, "연결 확인 중"],
     [{ mode: "PAUSED", transportConfigured: true, workerReady: false, lastFailureCode: "PROVIDER_AUTH_ERROR" }, "API 키와 프로젝트 권한을 확인해 주세요. 설정을 고친 뒤 검수 재개 확인을 눌러 주세요."],

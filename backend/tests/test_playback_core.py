@@ -500,6 +500,44 @@ async def test_completed_command_replay_cannot_revive_a_hidden_bubble(clients, s
     assert (await clients["display"].get("/api/v2/display/state")).json()["bubbles"] == []
 
 
+async def test_today_count_keeps_clouds_that_left_the_wall_but_not_hidden_ones(clients, system, database, monkeypatch):
+    identity = await player(clients)
+    identifier = await submit(clients)
+    await approve(system, identifier)
+    state, identity = await claim_player(clients, identity)
+    assert state["todayCount"] == 0
+    assert (await command(clients, state, identity, "start")).status_code == 200
+    assert (await command(clients, state, identity, "frame")).status_code == 200
+    async with database.connection() as conn:
+        now = await db_time(conn)
+
+    async def completed_clock(conn):
+        return now + timedelta(seconds=17)
+
+    monkeypatch.setattr("app.playback.db_time", completed_clock)
+    completed = await command(clients, state, identity, "complete")
+    assert completed.status_code == 200, completed.text
+    assert completed.json()["todayCount"] == 1
+
+    async def heartbeat_count():
+        response = await clients["display"].post(
+            "/api/display/heartbeat",
+            json={"clientInstanceId": identity["clientInstanceId"], "displayProtocolVersion": "2"},
+        )
+        assert response.status_code == 200, response.text
+        return response.json()["todayCount"]
+
+    # Its text is deleted and it leaves the wall, but it still stayed today.
+    async with database.connection() as conn, conn.transaction():
+        receipt = await one(conn, "SELECT * FROM submission_receipts WHERE id=%s FOR UPDATE", (identifier,))
+        await system.state.playback._purge_locked(conn, receipt, now + timedelta(seconds=18))
+    assert (await clients["display"].get("/api/v2/display/state")).json()["bubbles"] == []
+    assert await heartbeat_count() == 1
+    hidden = await clients["admin"].post(f"/api/operator/submissions/{identifier}/hide", json={"reasonCode": "OTHER"})
+    assert hidden.status_code == 200, hidden.text
+    assert await heartbeat_count() == 0
+
+
 @pytest.mark.parametrize(
     "who,path,temporary_mode",
     [("admin", "/api/operator/board/mode", "PAUSED"), ("display", "/api/display/mode", "CHATBOT")],

@@ -47,6 +47,8 @@
 .operator-error { color: #a53328; background: #fce8e6; }
 .operator-notice { color: #285b37; background: #e8efe6; }
 .operator-footer { padding: 42px 0 30px; color: #90958d; font-size: 11px; text-align: center; }
+.operator-footer small { display: block; margin-top: 6px; font-size: 10px; }
+.operator-footer a { color: inherit; }
 .operator-provider { border: 1px solid #d9d4c8; border-radius: 16px; background: #fffdf8; padding: 20px 24px; margin: 8px 0 24px; display: flex; justify-content: space-between; align-items: center; gap: 20px; flex-wrap: wrap; }
 .operator-provider h2 { font: 400 22px/1.4 Jua, sans-serif; margin: 0 0 7px; }
 .operator-provider p { font-size: 12px; color: #6b706e; margin: 0 0 5px; }

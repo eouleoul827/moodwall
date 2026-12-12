@@ -5,8 +5,8 @@ const SQUARE_BOX = typeof CSS !== 'undefined' && typeof CSS.supports === 'functi
 /**
  * LED panels have no sub-pixels to hide resampling: a QR module drawn on 3.49
  * physical pixels gets blurred edges and phones fail to read it from a distance.
- * The image is generated at one pixel per module and enlarged by a whole number
- * of physical pixels with nearest-neighbour scaling.
+ * The image is generated at one unit per module (cute-qr.js) and enlarged by a
+ * whole number of physical pixels, so every module edge lands on a pixel edge.
  */
 export default function LedQr({ image, alt }) {
   const ref = useRef(null);

@@ -38,6 +38,7 @@ from app.request_limits import bootstrap_limit, limit, read_limit
 from app.security import normalize_username
 from app.security_events import SecurityEvents
 from app.submissions import SubmissionService
+from app.weather import WeatherService
 
 logger = logging.getLogger("moodwall")
 
@@ -233,6 +234,7 @@ def create_app(settings=None):
             app.state.reports = ReportService(db, settings, auth)
             app.state.provider = ProviderControlService(db, settings)
             app.state.diagnostics = DisplayDiagnosticsService(db, settings, auth)
+            app.state.weather = WeatherService(settings)
             app.state.loops = {}
 
             async def loop(name, interval, function):
@@ -265,6 +267,10 @@ def create_app(settings=None):
                     ("retention", 3600, cleanup),
                 ):
                     tasks.append(asyncio.create_task(loop(name, interval, function)))
+                # Outbound and optional: never part of intake_ready or /ready, and it
+                # handles its own failures and back-off (app/weather.py).
+                if app.state.weather.enabled:
+                    tasks.append(asyncio.create_task(app.state.weather.run()))
             yield
         finally:
             try:
@@ -442,6 +448,11 @@ def create_app(settings=None):
     @app.get("/api/display/qr", operation_id="getCurrentQr")
     async def qr(request: Request):
         return respond(await request.app.state.display.current_qr(await actor(request, "display")))
+
+    @app.get("/api/display/weather", operation_id="getDisplayWeather")
+    async def display_weather(request: Request):
+        await actor(request, "display")
+        return respond(request.app.state.weather.snapshot(datetime.now(timezone.utc)))
 
     @app.get("/api/display/state", operation_id="getDisplayState")
     async def state(request: Request, cursor: str | None = None):

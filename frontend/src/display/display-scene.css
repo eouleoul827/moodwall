@@ -5,17 +5,12 @@
 .mw-display-frame { position:relative; width:min(100vw,300svh); height:min(100svh,50vw); overflow:hidden; background:var(--mw-bg); }
 .mw-display-frame .mw-wall-content { position:absolute; inset:0; height:100%; }
 .mw-display-frame [hidden] { display:none!important; }
-.mw-display-frame .mw-sky { position:absolute; inset:0; background:linear-gradient(180deg,var(--mw-sky-top),var(--mw-sky-bottom)); transition:background-color 4s ease; }
-.mw-day-glow { position:absolute; width:calc(var(--mw-u) * 32); aspect-ratio:1; left:57%; top:-45%; border-radius:50%; background:radial-gradient(circle,#fff8d6f2, #ffecaa50 38%,transparent 70%); opacity:1; transition:opacity 4s; }
-.mw-night-stars { position:absolute; inset:0; opacity:0; transition:opacity 4s; }
-.mw-night-stars i { position:absolute; width:calc(var(--mw-u) * .14); aspect-ratio:1; border-radius:50%; background:#fff; animation:mwStarGlow var(--star-duration) ease-in-out var(--star-delay) infinite; }
-.mw-sky-night .mw-day-glow { opacity:0; }
-.mw-sky-night .mw-night-stars { opacity:1; }
 .mw-display-frame .mw-wall-layout { position:relative; z-index:1; display:grid; grid-template-columns:calc(var(--mw-u) * 18.3333) minmax(0,1fr) calc(var(--mw-u) * 21.6667); gap:calc(var(--mw-u) * 1.6667); height:100%; min-height:0; padding:calc(var(--mw-u) * 2); }
 .mw-display-frame .mw-join-panel,.mw-display-frame .mw-forecast { align-self:stretch; min-width:0; border-radius:calc(var(--mw-u) * 1.5); padding:calc(var(--mw-u) * 1.6667); background:var(--mw-panel); box-shadow:none; transition:background-color 4s,color 4s; }
 .mw-display-frame .mw-wordmark { display:block; font-size:calc(var(--mw-u) * 1); line-height:1.3; font-weight:900; color:var(--mw-sub); letter-spacing:.2em; }
 .mw-display-frame .mw-join-panel h1 { margin:calc(var(--mw-u) * .6667) 0 calc(var(--mw-u) * .8333); font-size:calc(var(--mw-u) * 2.3333); line-height:1.2; letter-spacing:-.03em; font-family:'Jua',sans-serif; color:var(--mw-ink); }
-.mw-display-frame .mw-qr-box { width:100%; max-width:calc(var(--mw-u) * 14.3333); align-self:center; aspect-ratio:1; padding:calc(var(--mw-u) * .25); border:calc(var(--mw-u) * .125) dashed var(--mw-line); border-radius:calc(var(--mw-u) * 1); background:#fff; }
+/* Same .375u edge as before (padding + border), so the box and the 3-px-per-module QR keep their size; only the dashed line became a soft blue ring. */
+.mw-display-frame .mw-qr-box { width:100%; max-width:calc(var(--mw-u) * 14.3333); align-self:center; aspect-ratio:1; padding:calc(var(--mw-u) * .125); border:calc(var(--mw-u) * .25) solid #BFD8FF; border-radius:calc(var(--mw-u) * 1.2); background:#fff; }
 .mw-display-frame .mw-qr-box img { width:100%; height:100%; border-radius:calc(var(--mw-u) * .5); }
 .mw-display-frame .mw-qr-box>svg { width:48%; color:#a8a89c; }
 .mw-display-frame .mw-join-panel>p { font-size:calc(var(--mw-u) * 1.1); color:var(--mw-sub); line-height:1.5; margin:calc(var(--mw-u) * .75) 0 0; letter-spacing:-.03em; }
@@ -65,7 +60,7 @@
 /* At 4.6u the 81-module ticket QR got 1.16 LED pixels per module and could not be scanned.
    13u keeps 3 whole pixels per module on the 2046 px wall; it floats over the message column. */
 .mw-display-frame .mw-spotlight-qr { position:absolute; right:0; bottom:0; }
-.mw-spotlight-qr-box { flex-shrink:0; width:calc(var(--mw-u) * 13); height:calc(var(--mw-u) * 13); padding:calc(var(--mw-u) * .25); display:flex; align-items:center; justify-content:center; background:#fff; border-radius:calc(var(--mw-u) * .5833); }
+.mw-spotlight-qr-box { flex-shrink:0; width:calc(var(--mw-u) * 13); height:calc(var(--mw-u) * 13); padding:calc(var(--mw-u) * .125); border:calc(var(--mw-u) * .125) solid #BFD8FF; display:flex; align-items:center; justify-content:center; background:#fff; border-radius:calc(var(--mw-u) * .9); }
 .mw-led-qr { display:block; width:100%; height:100%; image-rendering:pixelated; }
 .mw-display-frame .mw-duration-track { height:calc(var(--mw-u) * .5); background:var(--mw-track); }
 .mw-display-frame .mw-duration-track i { background:var(--scene-color); animation:mwProgress var(--play-duration,15s) linear forwards; }
@@ -75,10 +70,9 @@
 .mw-display-frame .mw-effect-embers>span { width:calc(var(--mw-u) * .3333); height:calc(var(--mw-u) * .3333); }
 @keyframes mwCloudDrift { to { transform:translateX(calc(var(--mw-u) * 145)); } }
 @keyframes mwCloudBob { 0%,100% { transform:translateY(0); } 50% { transform:translateY(calc(var(--mw-u) * -.5833)); } }
-@keyframes mwStarGlow { 0%,100% { opacity:.3; } 50% { opacity:1; } }
 @media (prefers-reduced-motion:reduce) {
   :root:not(.mw-signage) .mw-display-frame .mw-bubble-track { animation:none; left:var(--rest-x); }
-  :root:not(.mw-signage) .mw-display-frame .mw-bubble,:root:not(.mw-signage) .mw-display-frame .mw-night-stars i { animation:none; }
+  :root:not(.mw-signage) .mw-display-frame .mw-bubble { animation:none; }
   :root:not(.mw-signage) .mw-display-frame .mw-duration-track i { animation:none; }
 }
 
@@ -96,8 +90,4 @@
   .mw-display-night .mw-bubble .mw-cloud-shape { background:radial-gradient(ellipse at var(--cloud-glow-x) var(--cloud-text-top),var(--cloud-tint) 0%,var(--cloud-tint) 100%); }
   .mw-display-frame .mw-spotlight,.mw-display-night .mw-spotlight { background:var(--mw-bg); }
   .mw-bubble { border-color:rgba(0,0,0,.08); }
-}
-@supports not (aspect-ratio: 1) {
-  .mw-day-glow { height:calc(var(--mw-u) * 32); }
-  .mw-night-stars i { height:calc(var(--mw-u) * .14); }
 }

@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import DisplayApp from './DisplayApp.jsx';
 import { createEasterEggs } from './easter-eggs.js';
 
-vi.mock('qrcode', () => ({ default: { toDataURL: vi.fn(async () => 'data:image/png;base64,cXI=') } }));
+vi.mock('qrcode', () => ({ default: { create: vi.fn(() => ({ modules: { size: 21, get: () => 0 } })) } }));
 vi.mock('./background/assets.js', () => ({ assetUrl: file=>`/assets/${file}`, prepareMoodBackground: vi.fn(async () => {}) }));
 const session = { csrfToken: 'display-csrf', boardId: '00000000-0000-4000-8000-000000000001', mode: 'MOODWALL', credentialExpiresAt: '2027-01-01T00:00:00Z' };
 const ticket = { joinUrl: 'https://school.example/join#ticket=private-qr-ticket', rotatesAt: '2026-11-04T09:05:00Z', validUntil: '2026-11-04T09:10:00Z', serverNow: '2026-11-04T09:00:00Z' };
@@ -59,6 +59,34 @@ describe('public display', () => {
     expect(screen.queryByText(/폰|30자|1시간에 3번/)).toBeNull(); expectQuiet();
     app.unmount(); expect(app.runtime.stop).toHaveBeenCalledTimes(1); expect(events[0].close).toHaveBeenCalledTimes(1);
   });
+  it('draws the server-read Jeonju weather and shows it as the forecast icon, without a temperature', async () => {
+    // The wall clock follows the ticket's serverNow (09:00Z); the server says it is snowing at -1.4°C.
+    const weather = { condition: 'SNOW', temperatureC: -1.4, observedAt: '2026-11-04T08:50:00Z',
+      sunrise: '2026-11-03T22:00:00Z', sunset: '2026-11-04T10:00:00Z', serverNow: '2026-11-04T09:00:00Z' };
+    const app = harness(vi.fn(async path => response(path === '/api/display/session' ? session
+      : path === '/api/display/weather' ? weather : path === '/api/display/diagnostics' ? { accepted: true } : ticket)));
+    // The visible clock adopts the server time on its next one-second tick.
+    await waitFor(() => expect(screen.getByRole('img', { name: '지금 날씨 눈' })).toBeTruthy(), { timeout: 3000 });
+    const wall = app.container.querySelector('main');
+    expect(wall.querySelector('.mw-forecast .mw-weather-icon').dataset.weather).toBe('SNOW');
+    expect(wall.textContent).not.toMatch(/°C|눈 -1/);
+    expect(wall.classList.contains('mw-sky-ink-dark')).toBe(true);
+    expect(wall.classList.contains('mw-display-day')).toBe(true);
+    expect(wall.querySelector('.mw-wx-layer:last-child').dataset.weather).toBe('SNOW');
+    expect(app.fetcher.mock.calls.filter(([path]) => path === '/api/display/weather')).toHaveLength(1);
+    app.unmount();
+  });
+  it('keeps the approved sky when the server has no weather route', async () => {
+    const app = harness(vi.fn(async path => path === '/api/display/weather' ? response({ code: 'NOT_FOUND' }, 404)
+      : response(path === '/api/display/session' ? session : path === '/api/display/diagnostics' ? { accepted: true } : ticket)));
+    await waitFor(() => expect(app.fetcher.mock.calls.some(([path]) => path === '/api/display/weather')).toBe(true));
+    await act(async () => {});
+    const wall = app.container.querySelector('main');
+    expect(wall.querySelector('.mw-wx-layer:last-child').dataset.weather).toBe('DEFAULT');
+    expect(wall.classList.contains('mw-sky-ink-dark')).toBe(false);
+    expect(wall.querySelector('.mw-forecast .mw-weather-icon').dataset.weather).toBe('DEFAULT'); expectQuiet();
+    app.unmount();
+  });
   it('does not publish a QR, count or forecast before synchronized authority', async () => {
     const app = harness(undefined, false);
     await waitFor(() => expect(app.runtime.start).toHaveBeenCalled());
@@ -105,7 +133,7 @@ describe('public display', () => {
   it('renders cloud artwork and cache counts without the removed helper labels', async () => {
     const app = harness(); await waitFor(() => expect(app.runtime.start).toHaveBeenCalled());
     act(() => app.wiring.renderBubbles({ visible: true, bubbles: [{ ...item, content: '오늘도 수고했어' }], totalCount: 450 }));
-    expect(screen.getByRole('heading', { name: /지금 1개의 구름이\s*머물고 있어요/ })).toBeTruthy();
+    expect(screen.getByRole('heading', { name: /^1개의 구름이\s*머물다 갔어요$/ })).toBeTruthy();
     expect(screen.queryByText('이 화면에 남은 기분 기준')).toBeNull();
     expect(screen.queryByText(/450|°C|약 1분|3회 경고|5회 정지/)).toBeNull();
     expect(screen.getByLabelText('오늘도 수고했어').closest('.rw-reading-cloud').dataset.cloudShape).toBeTruthy();
@@ -175,8 +203,8 @@ describe('public display', () => {
     expectQuiet();app.unmount();
   });
   it('keeps the runtime alive when QR conversion fails', async () => {
-    const { default: QRCode } = await import('qrcode'); QRCode.toDataURL.mockRejectedValueOnce(new Error('SECRET_QR_FAILURE'));
-    const app = harness(); await waitFor(() => expect(QRCode.toDataURL).toHaveBeenCalled());
+    const { default: QRCode } = await import('qrcode'); QRCode.create.mockImplementationOnce(() => { throw new Error('SECRET_QR_FAILURE'); });
+    const app = harness(); await waitFor(() => expect(QRCode.create).toHaveBeenCalled());
     expect(app.runtime.stop).not.toHaveBeenCalled(); expect(screen.queryByText('SECRET_QR_FAILURE')).toBeNull(); expectQuiet();
   });
   it('does not restart a fifteen-second playback on same-credential session checks', async () => {
@@ -279,14 +307,47 @@ describe('public display', () => {
     expect(app.runtime.resetAuthentication).not.toHaveBeenCalled();
     expect(screen.getByAltText('기분을 남기는 참여 QR 코드')).toBeTruthy(); app.unmount();
   });
-  it('keeps the count and forecast aligned with the newest thirty clouds', async () => {
+  it('shows the newest thirty clouds but counts the whole day in the heading', async () => {
     const app = harness(); await waitFor(() => expect(app.runtime.start).toHaveBeenCalled());
     const many = Array.from({ length: 45 }, (_, index) => ({ ...item, content: `구름 ${index}`,
       id: `00000000-0000-4000-8000-${String(index).padStart(12, '0')}` }));
+    const heading = () => document.querySelector('.mw-wall-heading em').textContent;
     act(() => app.wiring.renderBubbles({ visible: true, bubbles: many, totalCount: 45 }));
     expect(document.querySelectorAll('.rw-cloud-track')).toHaveLength(30);
     expect(screen.queryByText('구름 0')).toBeNull(); expect(screen.getByText('구름 44')).toBeTruthy();
-    expect(document.querySelector('.mw-wall-heading em').textContent).toBe('30'); app.unmount();
+    // Before the server's day count arrives, the heading never shows fewer than are on screen.
+    expect(heading()).toBe('30');
+    act(() => app.wiring.onState({ source: 'playback', connected: true, mode: 'MOODWALL', todayCount: 57 }));
+    expect(heading()).toBe('57'); expect(document.querySelectorAll('.rw-cloud-track')).toHaveLength(30);
+    expect(screen.getByRole('heading', { name: /^57개의 구름이\s*머물다 갔어요$/ })).toBeTruthy();
+    // Only playback state carries the day count; a snapshot without it leaves the heading alone.
+    act(() => app.wiring.onState({ source: 'snapshot', connected: true, mode: 'MOODWALL', todayCount: 3 }));
+    expect(heading()).toBe('57');
+    act(() => app.wiring.onState({ source: 'playback', connected: true, mode: 'MOODWALL', todayCount: 12 }));
+    expect(heading()).toBe('30'); app.unmount();
+  });
+  it('keeps everyday clouds on the wall and in the spotlight but out of the forecast', async () => {
+    const app = harness(); await waitFor(() => expect(app.runtime.start).toHaveBeenCalled());
+    const cloud = (index, sceneId) => ({ ...item, sceneId, content: `구름 ${index}`,
+      id: `00000000-0000-4000-8000-${String(index).padStart(12, '0')}` });
+    const rows = () => [...document.querySelectorAll('.mw-mood-row')]
+      .map(row => [row.querySelector('span').textContent, row.querySelector('small').textContent]);
+    const forecast = () => document.querySelector('.mw-forecast h2').textContent;
+    expect(forecast()).toBe('어떤 기분이든\n들려주세요');
+    act(() => app.wiring.renderBubbles({ visible: true, bubbles: [cloud(1, 'neutral'), cloud(2, 'neutral')], totalCount: 2 }));
+    expect(document.querySelectorAll('.rw-cloud-track')).toHaveLength(2);
+    expect(rows().map(([label]) => label)).toEqual(['축하', '기쁨', '응원', '설렘', '피곤', '슬픔', '화남']);
+    expect(rows().every(([, share]) => share === '0%')).toBe(true);
+    expect(forecast()).toBe('여러 기분이 머무는 곳');
+    act(() => app.wiring.renderBubbles({ visible: true, totalCount: 6, bubbles: [cloud(1, 'neutral'), cloud(2, 'neutral'),
+      cloud(3, 'joy'), cloud(4, 'joy'), cloud(5, 'joy'), cloud(6, 'sadness')] }));
+    expect(document.querySelectorAll('.rw-cloud-track')).toHaveLength(6);
+    expect(document.querySelector('.mw-wall-heading em').textContent).toBe('6');
+    expect(Object.fromEntries(rows())).toMatchObject({ 기쁨: '75%', 슬픔: '25%', 축하: '0%' });
+    expect(forecast()).toBe('웃음이 모이고 있어요');
+    act(() => app.wiring.renderer.show(cloud(7, 'neutral')));
+    expect(screen.getByRole('region', { name: '새로운 메시지' }).querySelector('.mw-emotion-pill').textContent).toBe('일상');
+    app.unmount();
   });
   it('recovers from malformed successful proxy responses without exposing them', async () => {
     vi.useFakeTimers(); let attempts = 0;

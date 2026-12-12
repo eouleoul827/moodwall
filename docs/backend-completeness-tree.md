@@ -204,6 +204,7 @@
 | `pairDisplay` | `B03`, `B04`, `B05`, `J01`, `J02` |
 | `getDisplaySession` | `B02`, `B07`, `J04`, `J06` |
 | `getCurrentQr` | `B06`, `C01`, `C02`, `C03`, `J05` |
+| `getDisplayWeather` | `A08`, `B06`, `L01` |
 | `getDisplayState` | `B06`, `I01`, `I03`, `I07`, `I08`, `I09`, `J04` |
 | `displayEvents` | `J03`, `J04`, `J05`, `L02` |
 | `displayHeartbeat` | `I04`, `J02`, `J06` |

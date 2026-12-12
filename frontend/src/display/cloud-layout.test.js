@@ -130,6 +130,16 @@ describe('rounded cloud text and placement', () => {
     }
   });
 
+  it('starts a live arrival in the open sky between the panels', () => {
+    const items = Array.from({ length: 12 }, (_, i) => ({ id: `cloud-${i+1}`, content: `${i+1}번째 한마디`, sceneId: 'support' }));
+    const previous = new Map(layoutClouds(items).map(cloud => [cloud.id, cloud]));
+    for (let n = 0; n < 20; n++) {
+      const added = { id: `arrival-${n}`, content: `새로 찾아온 한마디 ${n}`, sceneId: 'joy' };
+      const cloud = layoutClouds([...items, added], previous).at(-1);
+      // Tracks start 460px left of the 2046px wall; each panel covers 368px.
+      assert(cloud.x - 460 >= 368 && cloud.x - 460 + cloud.width <= 2046 - 368, `${cloud.x} ${cloud.width}`);
+    }
+  });
   it('gives thirty messages distinct speeds and preserves existing positions when another arrives', () => {
     const items = Array.from({ length: 30 }, (_, i) => ({ id: `cloud-${i+1}`, content: `${i+1}번째 한마디 오늘도 응원해`, sceneId: 'support' }));
     const layout = layoutClouds(items), previous = new Map(layout.map(cloud => [cloud.id, cloud]));
